@@ -4,9 +4,6 @@ An interactive football replay from tracking data: moving dots on an
 anti-aliased pitch, possession and pass counts, trails, heatmaps, team shape,
 and speed and distance per track. The same renderer feeds the window and
 1080p MP4 export. No GPU, trained model or footage is needed to see a replay.
-For any questions email me at: henrysujar@gmail.com
-
-![Replay of the offline demo with space control, defensive lines and speed labels](docs/images/demo.png)
 
 ## Five-minute quick start
 
