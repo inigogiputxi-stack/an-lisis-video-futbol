@@ -1,0 +1,60 @@
+name: Windows exe
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install . pyinstaller
+
+      - name: Compilar con PyInstaller
+        run: pyinstaller packaging/pitch-replay.spec --noconfirm
+
+      - name: Prueba de humo
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = "dist\PitchReplay\PitchReplay-cli.exe"
+          New-Item -ItemType Directory -Force build | Out-Null
+          & $exe demo --offline --no-view -o build\demo
+          if ($LASTEXITCODE -ne 0) { throw "demo falló" }
+          & $exe report build\demo -o build\estadisticas.xlsx
+          if ($LASTEXITCODE -ne 0) { throw "report falló" }
+          & $exe render build\demo -o build\v.mp4 --size 640x360 --end 1
+          if ($LASTEXITCODE -ne 0) { throw "render falló" }
+
+      - name: Instalador (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC falló" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PitchReplay-Setup
+          path: installer/PitchReplay-Setup.exe
+
+      - name: Zip portable
+        shell: pwsh
+        run: Compress-Archive -Path dist\PitchReplay -DestinationPath PitchReplay-portable.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PitchReplay-portable
+          path: PitchReplay-portable.zip
