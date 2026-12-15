@@ -1,70 +1,17 @@
-# pitch-replay
+# análisis video fútbol
 
 An interactive football replay from tracking data: moving dots on an
 anti-aliased pitch, possession and pass counts, trails, heatmaps, team shape,
 and speed and distance per track. The same renderer feeds the window and
 1080p MP4 export. No GPU, trained model or footage is needed to see a replay.
 
-## Five-minute quick start
+## descargar el setup e instalar
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then:
-
-```sh
-git clone https://github.com/Sujar-Henry/pitch-replay.git
-cd pitch-replay
-uv venv --python 3.12
-uv pip install -e ".[dev]"
-uv run --no-editable pitch-replay demo
-```
-
-The demo fetches ten seconds of open Metrica tracking data; if unavailable,
-it uses a deterministic synthetic clip. Use `demo --offline` to skip the
-network entirely. The clip is saved to `build/demo`. Python 3.11+ is supported;
-3.12 is the tested development environment. Downloads and converted clips are
-cached in `~/.cache/pitch-replay` by default. Set `PITCH_REPLAY_CACHE` to an
-absolute directory to override it. The cache works from any working directory;
-no third-party data or footage is bundled. The offline demo scripts transfers
-between three players on each team so possession and pass counts change.
-
-SkillCorner's open feed includes extrapolated positions. kloppy 3.19 drops
-its detection flags, so `import_open_data` restores those flags from the
-file kloppy already cached before converting the clip, without a second
-download. When kloppy supplies the flags, restoration is skipped. Direct `clip_from_kloppy` calls
-with SkillCorner datasets must preserve player `other_data["is_detected"]`
-and frame `other_data["ball_is_detected"]`; datasets without that visibility
-provenance are rejected rather than treated as measured.
 
 ## Windows
 
 Guía en español para generar el instalador `.exe` (versión ligera, con ventana, informe Excel y exportación de vídeo): [docs/windows.md](docs/windows.md).
 
-## Commands
-
-```sh
-uv run --no-editable pitch-replay demo --offline --no-view -o build/demo
-uv run --no-editable pitch-replay import metrica --match-id 1 --start 0 --end 60 -o build/open
-uv run --no-editable pitch-replay import skillcorner --match-id 1925299 --start 0 --end 60 -o build/open
-uv run --no-editable pitch-replay view build/demo --control --lines --labels speed
-uv run --no-editable pitch-replay stats build/demo
-uv run --no-editable pitch-replay render build/demo -o build/demo.mp4 --trails --shape --control --lines --labels speed
-uv run --no-editable pitch-replay render build/demo -o build/pitch.mp4 --size 1280x720 --start 1 --end 5 --heatmap home --no-hud --no-labels
-```
-
-Video export uses the stock `imageio-ffmpeg` wheel and its bundled executable;
-no encoder build is needed. `imageio_ffmpeg.get_ffmpeg_exe()` resolves it and
-honours `IMAGEIO_FFMPEG_EXE` if you supply a different FFmpeg with `libx264`.
-The exporter does not change the environment or gate executables by licence.
-Encoding uses H.264 (`libx264`), CRF 16, preset medium, `yuv420p`, and the clip's
-frame rate. Dimensions must be positive and even. Import and export windows
-are start-inclusive and end-exclusive, with nonnegative finite seconds and
-an end no earlier than the start; bounds beyond the clip clamp to its end.
-Failed exports leave no partial video and preserve any existing destination.
-
-The licence rule is **no imported Python dependency under GPL/AGPL**. The
-BSD-licensed imageio-ffmpeg Python wrapper runs the wheel's GPL FFmpeg build
-as a separate program. Redistributors must follow that executable's licence
-or supply their own appropriately licensed build. See the
-[dependency notes](docs/dependencies.md) and [FFmpeg licensing](https://ffmpeg.org/legal.html).
 
 ## Window controls
 
