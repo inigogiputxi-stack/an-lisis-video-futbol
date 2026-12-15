@@ -9,10 +9,12 @@ import sys
 from kloppy.exceptions import KloppyError
 
 from .export import render_video
+from .fetch import download_video
 from .importers import import_open_data
 from .renderer import RenderOptions
 from .report import write_report
 from .stats import summary
+from .timeparse import parse_time
 from .synthetic import synthetic_clip
 from .tracking import load_clip, save_clip
 from .viewer import run_viewer
@@ -42,10 +44,14 @@ def _parser():
     importer = sub.add_parser("import", help="import open tracking data")
     importer.add_argument("provider", choices=("metrica", "skillcorner"))
     importer.add_argument("--match-id", required=True)
-    importer.add_argument("--start", type=float, default=0.0)
-    importer.add_argument("--end", type=float, default=60.0)
+    importer.add_argument("--start", type=parse_time, default=0.0)
+    importer.add_argument("--end", type=parse_time, default=60.0)
     importer.add_argument("-o", type=Path, required=True)
     sub.add_parser("gui", help="abrir la ventana de inicio (en español)")
+    fetch = sub.add_parser("fetch", help="descargar un vídeo desde un enlace")
+    fetch.add_argument("url")
+    fetch.add_argument("-o", type=Path, required=True, help="carpeta de destino")
+    fetch.add_argument("--max-height", type=int, default=1080)
     report = sub.add_parser("report", help="exportar estadísticas a Excel o CSV")
     report.add_argument("folder", type=Path)
     report.add_argument("-o", type=Path, required=True, help=".xlsx o .csv")
@@ -67,16 +73,16 @@ def _parser():
             p.add_argument("--size")
             p.add_argument("--side-by-side", action="store_true")
             p.add_argument("--video", type=Path)
-            p.add_argument("--start", type=float, default=0.0)
-            p.add_argument("--end", type=float)
+            p.add_argument("--start", type=parse_time, default=0.0)
+            p.add_argument("--end", type=parse_time)
             p.add_argument("--no-hud", action="store_true")
 
     for command in ("calibrate", "extract"):
         p = sub.add_parser(command)
         p.add_argument("video", type=Path)
         p.add_argument("-o", type=Path, required=True)
-        p.add_argument("--start", type=float, default=0.0)
-        p.add_argument("--end", type=float)
+        p.add_argument("--start", type=parse_time, default=0.0)
+        p.add_argument("--end", type=parse_time)
         if command == "calibrate":
             p.add_argument("--every", type=float, default=4.0)
         else:
@@ -186,6 +192,8 @@ def main(argv: list[str] | None = None) -> int:
             from .gui import run_gui
 
             return run_gui()
+        elif args.command == "fetch":
+            print(download_video(args.url, args.o, args.max_height))
         elif args.command == "report":
             print(write_report(load_clip(args.folder), args.o))
         elif args.command in ("calibrate", "extract"):

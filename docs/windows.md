@@ -25,14 +25,25 @@ ejecuta `packaging\build_windows.bat`.
 ## Usarlo
 
 - Doble clic en **Pitch Replay**: se abre la ventana (en español).
-  1. Crea la demo sin conexión, importa datos abiertos o abre la carpeta de un clip.
+  1. **Cargar**: escribe o pega una ruta o un enlace, o usa los botones.
+     - Carpeta de clip (con `match.json`) → se puede ver, exportar y sacar a Excel.
+     - Archivo de vídeo o enlace (YouTube, web) → queda cargado como vídeo. Convertirlo en
+       replay con jugadores es la fase 2 (extractor); de momento no se puede ver.
+     - O importa datos de tracking abiertos (Metrica, SkillCorner).
   2. Elige las capas del replay.
-  3. Ver replay, exportar vídeo o exportar estadísticas a Excel.
-- Los clips se guardan en `C:\Users\<tú>\PitchReplay\clips`.
+  3. Ver replay, exportar vídeo (con tramo opcional) o exportar estadísticas a Excel.
+- Los tiempos se escriben como `hh:mm:ss` (también `mm:ss` o segundos: `1:02:03`, `02:03`, `90`).
+  Lo mismo vale para `--start` y `--end` en la línea de comandos.
+- Clips y vídeos descargados se guardan en `C:\Users\<tú>\PitchReplay`.
 - `PitchReplay-cli.exe` es la misma aplicación con consola, para los comandos de la CLI
-  (`PitchReplay-cli.exe stats carpeta`, `report`, `render`...).
+  (`PitchReplay-cli.exe stats carpeta`, `report`, `render`, `fetch`...).
 
 ## Avisos
+
+- **Enlaces de YouTube**: la descarga usa `yt-dlp`, que depende de cómo YouTube cambie su
+  web; puede fallar con el tiempo o exigir componentes que el `.exe` no lleva. Si falla,
+  descarga el vídeo con otra herramienta y usa **Archivo de vídeo…**. Descargar vídeos puede
+  ir contra las condiciones del servicio de la web; usa solo grabaciones que puedas usar.
 
 - El `.exe` no está firmado: Windows SmartScreen mostrará "Windows protegió su PC". Pulsa
   **Más información → Ejecutar de todos modos**.

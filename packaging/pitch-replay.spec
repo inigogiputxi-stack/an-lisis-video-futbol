@@ -8,7 +8,7 @@ from PyInstaller.utils.hooks import collect_all
 
 root = Path(SPECPATH).parent
 datas, binaries, hiddenimports = [], [], []
-for package in ("skia", "pygame", "kloppy", "imageio_ffmpeg", "openpyxl"):
+for package in ("skia", "pygame", "kloppy", "imageio_ffmpeg", "openpyxl", "yt_dlp"):
     d, b, h = collect_all(package)
     if package == "kloppy":
         # La wheel de kloppy incluye ~210 MB de tests y datos de ejemplo: fuera.
