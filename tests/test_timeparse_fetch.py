@@ -73,6 +73,7 @@ def test_download_video_with_fake_yt_dlp(tmp_path, monkeypatch):
     assert path == video and seen["url"] == "https://youtu.be/abc"
     assert "720" in seen["format"] and seen["merge_output_format"] == "mp4"
     assert seen["noplaylist"] is True and Path(seen["ffmpeg_location"]).name
+    assert seen["restrictfilenames"] is True
 
 
 def test_download_video_errors(tmp_path, monkeypatch):
@@ -100,3 +101,18 @@ def test_download_video_errors(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="No se pudo descargar"):
         download_video("https://youtu.be/x", tmp_path)
     assert main(["fetch", "ftp://x", "-o", str(tmp_path)]) == 2
+
+
+def test_cli_streams_survive_emoji_on_cp1252_pipes(monkeypatch):
+    import io
+
+    from pitch_replay import cli
+
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", stream)
+    monkeypatch.setattr(sys, "stderr", stream)
+    cli._utf8_streams()
+    print("\U0001f534 EN VIVO ñ")
+    stream.flush()
+    assert raw.getvalue().decode("utf-8").startswith("\U0001f534")

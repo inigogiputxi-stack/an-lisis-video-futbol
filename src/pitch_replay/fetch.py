@@ -31,6 +31,7 @@ def download_video(url: str, folder: Path, max_height: int = 1080) -> Path:
         "merge_output_format": "mp4",
         "outtmpl": str(folder / "%(title).80B [%(id)s].%(ext)s"),
         "ffmpeg_location": imageio_ffmpeg.get_ffmpeg_exe(),
+        "restrictfilenames": True,  # solo ASCII: sin emojis ni caracteres raros
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,

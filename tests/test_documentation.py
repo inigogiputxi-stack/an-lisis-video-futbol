@@ -4,7 +4,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_dependency_docs_match_stock_ffmpeg_policy():
-    for name in ("README.md", "docs/dependencies.md"):
+    for name in ("README.en.md", "docs/dependencies.md"):
         text = (ROOT / name).read_text()
         assert "separate program" in text and "GPL" in text
         assert "scripts/build_ffmpeg.py" not in text
@@ -34,5 +34,15 @@ def test_position_docs_explain_conservative_camera_coverage():
     assert "both touchlines" in extending
     assert "five metres" in extending
     assert "source_video" in extending and "re-extract" in extending
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "README.en.md").read_text()
     assert "typical broadcast camera" in readme and "often hidden" in readme
+
+
+def test_spanish_readme_explains_loading_limits_and_licences():
+    text = (ROOT / "README.md").read_text()
+    for needle in (
+        "Cargar", "fase 2", "programa aparte", "GPL", "redistribu",
+        "cámara de retransmisión", "ocultas", "README.en.md",
+    ):
+        assert needle in text, needle
+    assert "separate program" in (ROOT / "README.en.md").read_text()

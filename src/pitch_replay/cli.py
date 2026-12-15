@@ -165,7 +165,19 @@ def _extract_command(args):
         run_extract(args.video, args.o, cfg, progress)
 
 
+def _utf8_streams() -> None:
+    """Windows redirige stdout/stderr a cp1252: un emoji en un título lo rompería."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_streams()
     try:
         args = _parser().parse_args(argv)
         if args.command == "demo":

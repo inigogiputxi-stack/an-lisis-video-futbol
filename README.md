@@ -1,185 +1,133 @@
-# análisis video fútbol
+# Pitch Replay (versión en español)
 
-An interactive football replay from tracking data: moving dots on an
-anti-aliased pitch, possession and pass counts, trails, heatmaps, team shape,
-and speed and distance per track. The same renderer feeds the window and
-1080p MP4 export. No GPU, trained model or footage is needed to see a replay.
+Convierte **datos de tracking** de un partido de fútbol en un replay interactivo: puntos
+sobre el campo, posesión, pases, estelas, mapas de calor, forma del equipo, y velocidad y
+distancia por jugador. También exporta vídeo MP4 y un informe en Excel.
 
-## descargar el setup e instalar
+> Proyecto original: [Sujar-Henry/pitch-replay](https://github.com/Sujar-Henry/pitch-replay)
+> (MIT), documentación técnica en inglés en [README.en.md](README.en.md) y `docs/`.
+> Esta versión añade la ventana en español, el informe Excel/CSV, la carga de vídeo y
+> enlaces, los tiempos `hh:mm:ss` y el empaquetado para Windows.
 
+## Cómo funciona
 
-## Windows
+```
+ VÍDEO del partido ──► [extractor: fase 2] ──► DATOS DE TRACKING (clip) ──► replay · vídeo · Excel
+ (archivo o enlace)     aún no integrado          carpeta con match.json
+                                                  + frames.parquet
+```
 
-Guía en español para generar el instalador `.exe` (versión ligera, con ventana, informe Excel y exportación de vídeo): [docs/windows.md](docs/windows.md).
+**Lo más importante: el botón Cargar NO saca datos de un vídeo.** El visor trabaja con un
+*clip* (posiciones de jugadores y balón en cada instante). Un vídeo, por sí solo, no tiene
+esas posiciones: hay que calcularlas con el extractor (detección de jugadores + seguimiento
++ calibración del campo), que llegará en la **fase 2** ([docs/fase2.md](docs/fase2.md)).
 
+| Qué metes | Qué hace | Qué puedes hacer después |
+| --- | --- | --- |
+| **Carpeta de clip** (`match.json` + `frames.parquet`) → Cargar | Abre el clip | Ver replay, exportar vídeo, estadísticas a Excel |
+| **Datos abiertos** (panel "O importa datos…") → **Importar** | Descarga tracking real de Metrica o SkillCorner, solo el tramo elegido | Lo mismo que arriba |
+| **Archivo de vídeo** (mp4, mkv, mov, avi, webm…) → Cargar | Lo deja registrado | De momento nada: falta el extractor (fase 2) |
+| **Enlace** (YouTube u otra web) → Cargar | Descarga el vídeo en `C:\Users\<tú>\PitchReplay\videos` | De momento nada: falta el extractor (fase 2) |
 
-## Window controls
+Los campos *Fuente*, *ID del partido*, *Inicio* y *Fin* son **solo** del panel de datos
+abiertos: no afectan a un vídeo ni a un enlace, y se usan con **Importar**, no con Cargar.
+Un partido completo de YouTube pesa varios GB y tarda en bajarse.
 
-| Key | Action |
+## Usar la ventana
+
+1. **Cargar**: pega una ruta o un enlace y pulsa *Cargar*, o usa *Carpeta de clip…* /
+   *Archivo de vídeo…*. Con un clip cargado verás `Equipo local vs Visitante · hh:mm:ss`.
+2. **Capas del replay**: control del espacio, líneas defensivas, estelas, forma del equipo,
+   mapa de calor (local o visitante) y etiquetas (número de pista o velocidad en km/h).
+3. **Acciones** (se activan al cargar un clip):
+   - **Ver replay**: se abre en otra ventana.
+   - **Exportar vídeo MP4**: resolución a elegir y, si quieres, un tramo *Desde / Hasta*.
+   - **Estadísticas a Excel**: hojas Resumen, Jugadores (distancia, velocidad en km/h,
+     sprints) y Equipos (anchura, longitud, área, línea defensiva, control del espacio);
+     también guarda CSV (solo jugadores).
+
+Los tiempos se escriben `hh:mm:ss`, `mm:ss` o en segundos (`1:02:03`, `02:03`, `90`).
+
+### Controles del visor
+
+| Tecla | Acción |
 | --- | --- |
-| Space | Pause / resume |
-| Left / Right | Seek −5 / +5 seconds |
-| Up / Down | Faster / slower: 0.25×, 0.5×, 1×, 2×, 4×, 8× |
-| 1 / 2 / 3 / 4 | Set 0.5× / 1× / 2× / 4× |
-| R | Restart |
-| L | Cycle labels: track ID / smoothed speed / off |
-| C | Toggle nearest-player space control |
-| D | Toggle defensive lines |
-| T | Toggle trails |
-| H | Cycle heatmap off / home / away |
-| S | Toggle team shape |
-| I | Toggle HUD |
-| Left click | Select a track; empty pitch clears selection |
-| Esc | Quit |
+| Espacio | Pausa / continuar |
+| ← / → | Retroceder / avanzar 5 s |
+| ↑ / ↓ | Más rápido / más lento (0,25× a 8×) |
+| 1 / 2 / 3 / 4 | Velocidad 0,5× / 1× / 2× / 4× |
+| R | Reiniciar |
+| L | Etiquetas: número de pista / velocidad / ninguna |
+| C · D · T · S | Control del espacio · líneas defensivas · estelas · forma del equipo |
+| H | Mapa de calor: apagado / local / visitante |
+| I | Mostrar u ocultar el panel de datos |
+| Clic izquierdo | Seleccionar un jugador (clic en el campo vacío: deseleccionar) |
+| Esc | Salir |
 
-Resize the window to change the render size. Playback clamps at the ends
-and pauses at the last frame. Hollow faded rings show unobserved positions.
+Los círculos huecos y pálidos son posiciones no observadas en ese instante.
 
-## How it fits together
+## Qué mide y qué no
 
-Importers and the synthetic demo produce a `Clip`: metadata plus a typed
-frames table. See [the tracking contract](docs/tracking-format.md) for the
-versioned JSON/Parquet schema, centre-origin metre coordinates, visibility
-semantics and shot segments. Stats consume the clip. `Renderer` draws one RGB
-image; pygame displays it, and the exporter pipes it to FFmpeg. Replace an
-importer or add a renderer panel without bringing video models into the viewer.
+- Posesión: gana el jugador observado más cercano al balón. Pases: cambios de posesión
+  dentro del mismo equipo. **Son orientativos, no anotaciones de eventos.**
+- Distancia, velocidad máxima suavizada y sprints por jugador; forma del equipo (anchura,
+  longitud, área); control del espacio (cada celda de 1 m va al jugador más cercano).
+- Las medidas cubren a cada jugador **mientras sale en pantalla**: no son totales del
+  partido ni de un jugador con nombre. No hay identidad de jugador, fuera de juego ni
+  eventos.
+- Con una cámara de retransmisión típica las líneas defensivas quedan casi siempre
+  ocultas: la línea trasera no cabe en plano.
 
-The HUD's possession share and pass counts are running totals through and
-including the displayed frame, precomputed so seeking works in either
-direction. Possession percentages count only frames with a known owner;
-no ownership data yet is shown as a dash. Same-team ownership changes count
-as passes, ignoring no-owner frames between them. `stats` / `stats.summary()`
-keep reporting whole-clip totals. Heatmaps also cover the whole clip;
-selected-track speed and distance reflect the displayed frame. Team hulls
-and trails use observed samples in usable frames, with trails broken at gaps.
-A zero-frame clip draws a normal empty pitch.
+## Línea de comandos
 
-## Position statistics
-
-`view` and `render` accept `--control`, `--lines` and `--labels id|speed|off`;
-`--no-labels` is an alias for `--labels off`. The full HUD shows `SPACE (visible now)`
-and `SHAPE (now)` for the current frame. The compact side-by-side HUD adds
-space shares when control is on. `stats` prints whole-clip team means,
-separate shape (`frames_measured`), line (`line_frames`) and space (`space_frames`)
-frame counts, smoothed top speed and sprint counts per track as JSON;
-a single line on stderr says whether attacking directions come from metadata,
-were inferred, or are unknown. Undefined JSON measurements are null.
-
-Space control assigns each visible one-metre cell to its nearest observed
-player. It is nearest-player, not a physical model: acceleration, facing,
-velocity and reaction time are ignored. It needs at least three observed
-players per team. Exact ties stay unassigned; shares use all visible cells,
-so they can sum to less than 100%. Control tints fall back to warm home / cool away when translucent kit colours
-are too similar; HUD swatches identify the pair. Extracted camera footprints limit shading;
-missing camera coverage hides control. Open tracking without a view table
-uses the full pitch only when `source_video` is null. Older extracted folders
-with `source_video` but no `view.parquet` have unknown coverage: control and
-lines stay hidden. Re-extract them to obtain camera footprints.
-
-Team shape is of the players in shot (`n` is shown): width is the y extent,
-length is the x extent, and area is the convex hull area. At least four players
-must remain. When directions are known, the deepest player is excluded only
-inside his own penalty area and at least three metres behind the next player.
-Direction is explicit in `home_attacks`, or inferred from the median team mean-x
-difference (at least three metres, with four observed players per team).
-Each 10-second window with at least 25 valid frames must agree in sign and
-have at least a three-metre median separation. A change of ends or ambiguous
-window leaves direction unknown. Inferred lines carry `*`, and both HUDs say
-"direction inferred". Interleaved teams may leave direction unknown.
-
-Defensive-line height is the deepest remaining player's distance from his own
-goal line. Lines are hidden when the back line may be out of shot: extracted
-views must contain points five metres behind the candidate line at both
-touchlines (0.5 m inside each touchline). On a typical broadcast camera
-defensive lines are often hidden because this full-width rear margin is
-out of shot. This conservative visibility margin is a heuristic, not proof
-every defender is visible.
-Unknown direction also hides lines. Set `extract --home-attacks left|right`
-when known; right means home attacks toward +x. A single direction applies to
-the whole clip; split clips at changes of ends.
-
-Speed labels show whole numbers with a smaller `km/h` unit, pale cyan below
-the sprint threshold and amber at or above it. The HUD identifies the label
-mode as `labels: speed (km/h)`. Speeds come from centred displacement over a 0.6-second
-window, requiring every intervening frame to be present, observed and usable.
-Window edges, gaps and speeds above 12 m/s are blank. Sprints merge above-threshold samples separated only by unknown (NaN)
-speeds; any measured speed below 7 m/s splits a run. At least one second of
-measured above-threshold frames is required; unknown time does not count. Short bursts and sharp
-turns can be reduced by smoothing. Selected-track sprint counts cover the
-whole clip and are labelled accordingly. All new statistics use home/away
-observations only; unknowns, referees, balls and carried positions contribute
-nothing.
-
-## Limits
-
-Measurements cover tracks **while on screen**, not an entire match or a
-named player's total. Carried positions draw faded and add no statistics.
-Missing frames, unusable camera segments and implausible jumps add no speed
-or distance. Empty frames and clips without a ball remain valid; possession
-is unknown when no observed player is near an observed ball. The nearest
-player heuristic and rough ownership-change pass counts are not reliable
-event annotations. A team needs three noncollinear observed players for a hull.
-
-The optional extractor now supports assisted pitch calibration, shot cuts,
-RF-DETR detection, ByteTrack, team colours, ball paths and source annotation.
-Use a continuous main-camera wide shot and check the mapping; no named identity,
-offside or event recognition is implemented.
-
-## Extract your own clip
+`PitchReplay-cli.exe` (o `pitch-replay` si lo instalas con Python):
 
 ```sh
-uv pip install -e ".[dev,extract]"
-uv run --no-editable --extra extract pitch-replay calibrate YOUR_CLIP.mp4 -o build/calibration.json
-uv run --no-editable --extra extract pitch-replay extract YOUR_CLIP.mp4 -o build/tracking --calibration build/calibration.json
-uv run --no-editable pitch-replay view build/tracking
-uv run --no-editable --extra extract pitch-replay render build/tracking -o build/side.mp4 --side-by-side
+pitch-replay gui                                    # abrir la ventana
+pitch-replay import metrica --match-id 1 --start 0:00:00 --end 0:01:00 -o clips/m1
+pitch-replay view clips/m1 --control --lines --labels speed
+pitch-replay stats clips/m1                          # estadísticas en JSON
+pitch-replay report clips/m1 -o estadisticas.xlsx    # Excel (o .csv)
+pitch-replay render clips/m1 -o replay.mp4 --start 0:00:10 --end 0:00:40
+pitch-replay fetch "https://..." -o videos           # descargar un vídeo
+pitch-replay demo --offline --no-view -o clips/demo  # clip sintético de prueba
 ```
 
-Bring your own footage; its rights are your responsibility. The far touchline
-is negative y, at the top of the rendered pitch; near is positive y. Calibration
-anchors default to every four seconds. [The walkthrough](docs/extract.md)
-explains controls, CPU/GPU selection, caches, optional model adapters and limits.
-Side-by-side export defaults to 3840×1080 and uses numpy composition with the
-same stock FFmpeg/libx264 pipe as pitch-only export. Each pane is 1920×1080;
-source annotations are drawn after resizing and the pitch has a compact HUD.
-Display colours preserve readable contrast; original kit colours stay in metadata.
-Pre-placed calibration points require clicks, nudges or Enter confirmation.
-Geometric validation rejects degenerate/reflected fits and high leave-one-out
-error; four-point fits and one-sided propagation report unknown error.
-Unusable segments distinguish camera-away shots from missing pitch mapping. [Extension examples](docs/extending.md)
-cover detectors, pitch mappers, stats and renderer layers.
+`calibrate` y `extract` (fase 2) requieren instalar el extractor
+(`pip install -e ".[extract]"`, con torch) y no vienen en el `.exe` ligero.
 
-## Licence and troubleshooting
+## Instalar en Windows
 
-The project is MIT. Neither the default nor extract install imports a GPL/AGPL
-Python dependency. LGPL pygame-ce is allowed; the GPL FFmpeg executable runs as
-a separate program and has its own redistribution obligations. No model weights
-or footage are bundled. [Dependency licences](docs/dependencies.md) include the
-optional environment. User-installed AGPL adapters are a separate explicit opt-in.
+Guía completa en [docs/windows.md](docs/windows.md): GitHub compila el instalador
+(*Actions → Windows exe → Run workflow*) y lo descargas de *Artifacts*.
 
-On some macOS setups files in `.venv` are hidden, so Python ignores an editable
-install's `.pth` file and reports `No module named pitch_replay`. Run
-`uv run --no-editable --extra extract ...` (omit `--extra extract` for the viewer).
-Pytest also sets `pythonpath = ["src"]`. `uv run` synchronizes selected extras;
-use `--extra extract` or `--no-sync` after installing extraction dependencies.
-For headless windows set `SDL_VIDEODRIVER=dummy`; interactive calibration still
-needs a normal display.
+## Problemas frecuentes
 
-## Development
+| Síntoma | Causa y solución |
+| --- | --- |
+| `'charmap' codec can't encode character…` al cargar un enlace | Título del vídeo con emoji (🔴). Corregido en esta versión. Si ya se había descargado, está en `PitchReplay\videos`: usa *Archivo de vídeo…*. |
+| Falla la descarga de YouTube | `yt-dlp` depende de cómo cambie YouTube y puede necesitar componentes que el `.exe` no lleva. Descarga el vídeo con otra herramienta y usa *Archivo de vídeo…*. |
+| "Windows protegió su PC" | El `.exe` no está firmado: *Más información → Ejecutar de todos modos*. |
+| Importar datos abiertos falla | Necesita internet. Revisa el ID del partido y que *Fin* sea posterior a *Inicio*. |
+| *Ver replay* no abre | Pega el mensaje de error completo; se abre en un subproceso aparte. |
 
-Run the tests from the repository root:
+## Licencias y derechos
+
+- El proyecto es MIT (ver `LICENSE`, que se conserva del original).
+- El paquete incluye FFmpeg con licencia **GPL**, que se ejecuta como **programa aparte**:
+  para uso personal no hay problema, pero si redistribuyes el instalador debes cumplir su
+  licencia (ver [docs/dependencies.md](docs/dependencies.md)). Ninguna dependencia de
+  Python importada es GPL/AGPL.
+- No se incluyen pesos de modelos ni grabaciones. **Los derechos del vídeo que cargues o
+  descargues son responsabilidad tuya**; descargar vídeos puede ir contra las condiciones
+  de la web de origen.
+
+## Desarrollo
 
 ```sh
-SDL_VIDEODRIVER=dummy uv run --no-editable --extra extract pytest -q
-uv run --no-editable --extra extract pytest -m models -q
-uv run --no-editable pytest -m network -q
+pip install -e ".[dev]"
+SDL_VIDEODRIVER=dummy python -m pytest -q --ignore=tests/extract
 ```
 
-The live download test uses a fresh temporary cache and is deselected by default; the renderer budget test
-runs by default (threefold allowance under `CI`). No display is needed for
-tests. Development used kloppy 3.19.1, skia-python 144.1, pygame-ce 2.5.8 and
-imageio-ffmpeg 0.8.1; resolved versions are in `uv.lock`.
-
-Non-editable development runs watch `src/**/*.py` in uv's build cache key, so
-source changes rebuild the local wheel. If an older cached install persists,
-run `uv pip install --refresh-package pitch-replay --reinstall-package pitch-replay ".[dev,extract]"`.
+Tres tests de rendimiento (tiempo por fotograma y cálculo de estadísticas) dependen de la
+velocidad del equipo y pueden fallar en máquinas lentas.

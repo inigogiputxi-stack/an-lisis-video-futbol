@@ -142,7 +142,8 @@ def _popen(args: list[str], **kwargs) -> subprocess.Popen:
         cli_command(*args),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         creationflags=flags,
         **kwargs,
     )
@@ -278,7 +279,7 @@ def run_gui() -> int:
     )
     data.columnconfigure((0, 1, 2), weight=1)
 
-    imp = ttk.LabelFrame(data, text="O importa datos de tracking abiertos")
+    imp = ttk.LabelFrame(data, text="O importa datos de tracking abiertos (no usa el vídeo de arriba)")
     imp.grid(row=3, column=0, columnspan=3, sticky="we", padx=8, pady=(0, 8))
     provider = tk.StringVar(value=next(iter(PROVIDERS)))
     match_id = tk.StringVar(value="1")
