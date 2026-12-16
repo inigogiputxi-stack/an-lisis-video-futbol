@@ -41,7 +41,7 @@ def test_position_docs_explain_conservative_camera_coverage():
 def test_spanish_readme_explains_loading_limits_and_licences():
     text = (ROOT / "README.md").read_text()
     for needle in (
-        "Cargar", "fase 2", "programa aparte", "GPL", "redistribu",
+        "Cargar", "extractor", "programa aparte", "GPL", "redistribu",
         "cámara de retransmisión", "ocultas", "README.en.md",
     ):
         assert needle in text, needle

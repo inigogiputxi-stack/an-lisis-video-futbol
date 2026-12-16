@@ -93,24 +93,5 @@ def test_attack_directions_observed_usable_and_explicit():
     assert stats.attack_directions(Clip(meta(), interleaved)) is None
 
 
-@pytest.mark.parametrize(
-    "orientation,expected",
-    [("HOME_AWAY", "right"), ("AWAY_HOME", "left"), ("NOT_SET", None)],
-)
-def test_importer_orientation(orientation, expected):
-    from test_importers import tiny_dataset
-    from pitch_replay.importers import clip_from_kloppy
-    from kloppy.domain import Orientation
-
-    dataset = tiny_dataset()
-    dataset.metadata.orientation = getattr(Orientation, orientation)
-    assert clip_from_kloppy(dataset).meta.home_attacks == expected
 
 
-def test_importer_period_two_reverses_direction():
-    from test_importers import tiny_dataset
-    from pitch_replay.importers import clip_from_kloppy
-
-    dataset = tiny_dataset()
-    dataset.records[0].period.id = 2
-    assert clip_from_kloppy(dataset).meta.home_attacks == "left"

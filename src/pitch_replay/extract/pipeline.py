@@ -181,13 +181,22 @@ def run_extract(
         def detections():
             if det_path.exists():
                 return pd.read_parquet(det_path)
-            frames = (
-                (f, reader.read(f))
-                for s in shots
-                if s.usable
-                for f in range(s.start_frame, s.end_frame + 1)
-            )
-            result = detector.detect(frames)
+            total = sum(s.end_frame - s.start_frame + 1 for s in shots if s.usable)
+            step = max(1, total // 100)
+
+            def frames():
+                done = 0
+                for s in shots:
+                    if not s.usable:
+                        continue
+                    for f in range(s.start_frame, s.end_frame + 1):
+                        yield f, reader.read(f)
+                        done += 1
+                        # Avisos intermedios (~1 %) para que la ventana muestre avance.
+                        if progress and done % step == 0 and done < total:
+                            progress("detections", done, total)
+
+            result = detector.detect(frames())
             _atomic_parquet(result, det_path)
             return result
 

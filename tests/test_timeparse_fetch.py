@@ -73,7 +73,7 @@ def test_download_video_with_fake_yt_dlp(tmp_path, monkeypatch):
     assert path == video and seen["url"] == "https://youtu.be/abc"
     assert "720" in seen["format"] and seen["merge_output_format"] == "mp4"
     assert seen["noplaylist"] is True and Path(seen["ffmpeg_location"]).name
-    assert seen["restrictfilenames"] is True
+    assert seen["restrictfilenames"] is True and seen["noprogress"] is True
 
 
 def test_download_video_errors(tmp_path, monkeypatch):
@@ -116,3 +116,36 @@ def test_cli_streams_survive_emoji_on_cp1252_pipes(monkeypatch):
     print("\U0001f534 EN VIVO ñ")
     stream.flush()
     assert raw.getvalue().decode("utf-8").startswith("\U0001f534")
+
+
+def test_download_video_reports_progress_and_defaults_to_720(tmp_path, monkeypatch):
+    seen = {}
+
+    class DownloadError(Exception):
+        pass
+
+    class FakeYDL:
+        def __init__(self, options):
+            seen.update(options)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def extract_info(self, url, download):
+            hook = seen["progress_hooks"][0]
+            for done in (0, 250, 250, 500, 1000):
+                hook({"status": "downloading", "downloaded_bytes": done, "total_bytes": 1000})
+            hook({"status": "downloading", "downloaded_bytes": 5})  # sin total: se ignora
+            hook({"status": "finished", "downloaded_bytes": 1000, "total_bytes": 1000})
+            (tmp_path / "v.mp4").write_bytes(b"x")
+            return {"requested_downloads": [{"filepath": str(tmp_path / "v.mp4")}]}
+
+    fake = types.SimpleNamespace(YoutubeDL=FakeYDL, utils=types.SimpleNamespace(DownloadError=DownloadError))
+    monkeypatch.setitem(sys.modules, "yt_dlp", fake)
+    percents = []
+    download_video("https://youtu.be/x", tmp_path, on_progress=percents.append)
+    assert percents == [0, 25, 50, 100]
+    assert "720" in seen["format"]

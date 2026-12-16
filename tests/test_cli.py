@@ -63,54 +63,12 @@ def test_bad_size_returns_2(tmp_path, capsys):
     assert "size" in error and "Traceback" not in error
 
 
-def test_demo_offline_saves_clip(tmp_path, monkeypatch):
-    viewer = Mock()
-    monkeypatch.setattr("pitch_replay.cli.run_viewer", viewer)
-    assert main(["demo", "--offline", "-o", str(tmp_path)]) == 0
-    assert load_clip(tmp_path).meta.n_frames == 250
-    viewer.assert_called_once()
 
 
-def test_demo_no_view(tmp_path, monkeypatch):
-    viewer = Mock()
-    monkeypatch.setattr("pitch_replay.cli.run_viewer", viewer)
-    assert main(["demo", "--offline", "--no-view", "-o", str(tmp_path)]) == 0
-    viewer.assert_not_called()
 
 
-def test_demo_falls_back_when_network_unavailable(tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "pitch_replay.cli.import_open_data", Mock(side_effect=OSError("offline"))
-    )
-    assert main(["demo", "--no-view", "-o", str(tmp_path)]) == 0
-    assert load_clip(tmp_path).meta.source.startswith("Synthetic")
 
 
-def test_import_and_view_dispatch(tmp_path, monkeypatch):
-    importer = Mock(return_value=synthetic_clip(0.2))
-    viewer = Mock()
-    monkeypatch.setattr("pitch_replay.cli.import_open_data", importer)
-    monkeypatch.setattr("pitch_replay.cli.run_viewer", viewer)
-    assert (
-        main(
-            [
-                "import",
-                "metrica",
-                "--match-id",
-                "1",
-                "--start",
-                "3",
-                "--end",
-                "4",
-                "-o",
-                str(tmp_path),
-            ]
-        )
-        == 0
-    )
-    importer.assert_called_once_with("metrica", "1", 3.0, 4.0)
-    assert main(["view", str(tmp_path)]) == 0
-    viewer.assert_called_once()
 
 
 def test_invalid_clip_returns_2(tmp_path, capsys):
@@ -128,38 +86,8 @@ def test_non_object_metadata_returns_2(tmp_path, capsys):
         assert len(error.splitlines()) == 1 and "Traceback" not in error
 
 
-def test_nonfinite_import_window_returns_2(tmp_path, capsys):
-    assert (
-        main(
-            [
-                "import",
-                "metrica",
-                "--match-id",
-                "1",
-                "--end",
-                "inf",
-                "-o",
-                str(tmp_path),
-            ]
-        )
-        == 2
-    )
-    error = capsys.readouterr().err
-    assert len(error.splitlines()) == 1 and "time window" in error
 
 
-def test_kloppy_error_returns_one_line_and_2(tmp_path, monkeypatch, capsys):
-    from kloppy.exceptions import KloppyError
-
-    monkeypatch.setattr(
-        "pitch_replay.cli.import_open_data",
-        Mock(side_effect=KloppyError("invalid match\nid")),
-    )
-    assert (
-        main(["import", "skillcorner", "--match-id", "bad", "-o", str(tmp_path)]) == 2
-    )
-    error = capsys.readouterr().err
-    assert error == "pitch-replay: invalid match id\n"
 
 
 def test_extract_requires_calibration_or_weights(capsys, tmp_path):
@@ -213,3 +141,34 @@ def test_extract_missing_extra_one_line(tmp_path, monkeypatch, capsys):
         == 2
     )
     assert "pip install" in capsys.readouterr().err
+
+
+def test_view_dispatch(tmp_path, monkeypatch):
+    viewer = Mock()
+    monkeypatch.setattr("pitch_replay.cli.run_viewer", viewer)
+    save_clip(synthetic_clip(0.2), tmp_path)
+    assert main(["view", str(tmp_path)]) == 0
+    viewer.assert_called_once()
+
+
+def test_removed_sample_data_commands_are_gone(capsys):
+    for command in ("demo", "import"):
+        assert main([command]) == 2
+        assert "invalid choice" in capsys.readouterr().err
+
+
+def test_doctor_reports_missing_extractor_pieces(capsys, monkeypatch):
+    import builtins
+
+    real = builtins.__import__
+
+    def fake(name, *a, **k):
+        if name in ("torch", "rfdetr"):
+            raise ImportError(f"No module named {name!r}")
+        return real(name, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", fake)
+    assert main(["doctor"]) == 1
+    out = capsys.readouterr().out
+    assert "FALTA    torch" in out and "FALTA    rfdetr" in out
+    assert "Extractor NO disponible." in out

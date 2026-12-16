@@ -1,3 +1,7 @@
+> **Fork note (Spanish edition):** the `demo` and `import` commands and the open-data
+> importers were removed in this fork; see [README.md](README.md). The text below is the
+> original upstream README and may mention them.
+
 # pitch-replay
 
 An interactive football replay from tracking data: moving dots on an

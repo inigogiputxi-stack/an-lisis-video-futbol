@@ -206,11 +206,9 @@ def test_shared_frame_range(start, end, expected):
 def test_shared_default_team_colours(monkeypatch):
     from pitch_replay import tracking
     from pitch_replay.synthetic import synthetic_clip
-    from pitch_replay.importers import clip_from_kloppy
-    from test_importers import tiny_dataset
 
     monkeypatch.setitem(tracking.DEFAULT_TEAM_COLOURS, "home", "#112233")
     monkeypatch.setitem(tracking.DEFAULT_TEAM_COLOURS, "away", "#445566")
-    for c in (synthetic_clip(0.1), clip_from_kloppy(tiny_dataset())):
+    for c in (synthetic_clip(0.1),):
         for role in ("home", "away"):
             assert getattr(c.meta, role).colour == tracking.DEFAULT_TEAM_COLOURS[role]

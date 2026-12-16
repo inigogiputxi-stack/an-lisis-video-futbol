@@ -8,12 +8,8 @@ from PyInstaller.utils.hooks import collect_all
 
 root = Path(SPECPATH).parent
 datas, binaries, hiddenimports = [], [], []
-for package in ("skia", "pygame", "kloppy", "imageio_ffmpeg", "openpyxl", "yt_dlp"):
+for package in ("skia", "pygame", "imageio_ffmpeg", "openpyxl", "yt_dlp"):
     d, b, h = collect_all(package)
-    if package == "kloppy":
-        # La wheel de kloppy incluye ~210 MB de tests y datos de ejemplo: fuera.
-        d = [x for x in d if not x[1].replace("\\", "/").startswith("kloppy/tests")]
-        h = [x for x in h if not x.startswith("kloppy.tests")]
     datas += d
     binaries += b
     hiddenimports += h
@@ -26,7 +22,7 @@ analysis = Analysis(
     hiddenimports=hiddenimports + ["pitch_replay.cli", "pitch_replay.gui"],
     excludes=[
         "torch", "torchvision", "rfdetr", "cv2", "sklearn", "scipy", "supervision",
-        "tensorflow", "matplotlib", "IPython", "pytest", "ultralytics", "kloppy.tests",
+        "tensorflow", "matplotlib", "IPython", "pytest", "ultralytics",
     ],
 )
 pyz = PYZ(analysis.pure)

@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -15,15 +16,128 @@ import threading
 from .fetch import VIDEO_SUFFIXES, is_url
 from .timeparse import format_time, parse_time
 
-PROVIDERS = {"Metrica (partido 1, 2 o 3)": "metrica", "SkillCorner": "skillcorner"}
+QUALITIES = {
+    "360p (el más rápido)": 360,
+    "480p": 480,
+    "720p (recomendado)": 720,
+    "1080p (el más pesado)": 1080,
+}
 SIZES = ("1280x720", "1920x1080", "3840x2160")
 ETIQUETAS = {"Número de pista": "id", "Velocidad (km/h)": "speed", "Sin etiquetas": "off"}
-FASE2 = "Convertir el vídeo en replay con jugadores (extractor) llega en la fase 2."
+ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+FASE2 = "Siguiente paso: bloque 2, «Convertir el vídeo en replay»."
 
 
 def workspace() -> Path:
     """Carpeta de trabajo por defecto (se crea al usarla)."""
     return Path.home() / "PitchReplay"
+
+
+EXTRACTOR_EXE = "PitchReplay-Extractor-cli" + (".exe" if os.name == "nt" else "")
+ETAPAS = {
+    "segments": "Buscando cortes de cámara",
+    "detections": "Detectando jugadores y balón",
+    "people tracks": "Siguiendo a los jugadores",
+    "pitch mapping": "Ajustando el campo en cada fotograma",
+    "visible area": "Calculando la zona visible",
+    "projection": "Proyectando al campo",
+    "torso colours": "Leyendo colores de camiseta",
+    "roles": "Asignando equipos",
+    "stitching": "Uniendo trayectorias",
+    "clean-up": "Limpiando trayectorias",
+    "ball": "Siguiendo el balón",
+    "assemble": "Montando el clip",
+}
+ATAQUE = {"No lo sé": None, "Hacia la derecha": "right", "Hacia la izquierda": "left"}
+DISPOSITIVOS = {"Automático": "auto", "Procesador (CPU)": "cpu", "Tarjeta NVIDIA (CUDA)": "cuda"}
+
+
+def extractor_exe() -> Path | None:
+    """El extractor empaquetado, instalado junto al programa (carpeta ``extractor``)."""
+    base = Path(sys.executable).parent
+    for candidate in (base / "extractor" / EXTRACTOR_EXE, base / EXTRACTOR_EXE):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def extractor_command(*args: str) -> list[str] | None:
+    """Comando de calibrate/extract, o None si el extractor no está instalado."""
+    if getattr(sys, "frozen", False):
+        exe = extractor_exe()
+        return [str(exe), *args] if exe else None
+    return [sys.executable, "-m", "pitch_replay.cli", *args]
+
+
+def extractor_available() -> bool:
+    if getattr(sys, "frozen", False):
+        return extractor_exe() is not None
+    from .extract import ExtractNotInstalled, require_extract
+
+    try:
+        require_extract()
+    except ExtractNotInstalled:
+        return False
+    return True
+
+
+def window_tag(start: float, end: float) -> str:
+    return f"{format_time(start)}-{format_time(end)}".replace(":", "")
+
+
+def project_dir(video: Path) -> Path:
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(video).stem).strip("_")[:60] or "video"
+    return workspace() / "projects" / safe
+
+
+def calibration_path(video: Path, start: float, end: float) -> Path:
+    return project_dir(video) / f"calibracion_{window_tag(start, end)}.json"
+
+
+def clip_folder(video: Path, start: float, end: float) -> Path:
+    return project_dir(video) / f"clip_{window_tag(start, end)}"
+
+
+def check_window(start: float, end: float) -> None:
+    if end <= start:
+        raise ValueError("'Hasta' debe ser posterior a 'Desde'.")
+
+
+def calibrate_args(video: Path, start: float, end: float, out: Path) -> list[str]:
+    check_window(start, end)
+    return ["calibrate", str(video), "-o", str(out), "--start", str(start), "--end", str(end)]
+
+
+def extract_args(
+    video: Path,
+    start: float,
+    end: float,
+    calibration: Path,
+    out: Path,
+    home_attacks: str | None = None,
+    device: str = "auto",
+) -> list[str]:
+    check_window(start, end)
+    args = [
+        "extract", str(video), "-o", str(out), "--calibration", str(calibration),
+        "--start", str(start), "--end", str(end), "--device", device,
+    ]
+    if home_attacks in ("left", "right"):
+        args += ["--home-attacks", home_attacks]
+    return args
+
+
+STAGE_LINE = re.compile(r"^(?P<stage>[^:]+?)(?: \([\d.]+s\))?: (?P<i>\d+)/(?P<n>\d+)\s*$")
+
+
+def parse_stage(line: str) -> tuple[str, int] | None:
+    """'detections: 50/200' -> ('Detectando jugadores y balón', 25)."""
+    match = STAGE_LINE.match(line.strip())
+    if not match:
+        return None
+    total = int(match["n"])
+    pct = 100 if total == 0 else min(100, int(100 * int(match["i"]) / total))
+    return ETAPAS.get(match["stage"], match["stage"]), pct
 
 
 def cli_command(*args: str) -> list[str]:
@@ -62,29 +176,25 @@ def clip_summary(folder: Path) -> str:
     return f"{meta['home']['name']} vs {meta['away']['name']} · {format_time(duration)}"
 
 
-def fetch_args(url: str, folder: Path) -> list[str]:
-    return ["fetch", url, "-o", str(folder)]
+def fetch_args(url: str, folder: Path, height: int = 720) -> list[str]:
+    return ["fetch", url, "-o", str(folder), "--max-height", str(height)]
 
 
-def import_args(
-    provider: str, match_id: str, start: float, end: float, folder: Path
-) -> list[str]:
-    if not match_id.strip():
-        raise ValueError("Escribe el identificador del partido.")
-    if end <= start:
-        raise ValueError("El final debe ser posterior al inicio.")
-    return [
-        "import",
-        provider,
-        "--match-id",
-        match_id.strip(),
-        "--start",
-        str(start),
-        "--end",
-        str(end),
-        "-o",
-        str(folder),
-    ]
+def progress_percent(line: str) -> int | None:
+    """'PROGRESO 42' -> 42; cualquier otra línea -> None."""
+    match = re.search(r"PROGRESO (\d+)\s*$", line)
+    return min(100, int(match.group(1))) if match else None
+
+
+def clean_path_line(text: str) -> str:
+    """Última línea no vacía sin códigos ANSI ni retornos de carro."""
+    lines = [ANSI.sub("", ln).replace("\r", "").strip() for ln in text.splitlines()]
+    lines = [ln for ln in lines if ln]
+    if not lines:
+        raise ValueError("La descarga no devolvió ninguna ruta.")
+    return lines[-1]
+
+
 
 
 def view_args(
@@ -136,10 +246,13 @@ def report_args(folder: Path, out: Path) -> list[str]:
     return ["report", str(folder), "-o", str(out)]
 
 
-def _popen(args: list[str], **kwargs) -> subprocess.Popen:
+def _popen(args: list[str], extractor: bool = False, **kwargs) -> subprocess.Popen:
+    command = extractor_command(*args) if extractor else cli_command(*args)
+    if command is None:
+        raise OSError(NO_EXTRACTOR)
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     return subprocess.Popen(
-        cli_command(*args),
+        command,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         encoding="utf-8",
@@ -149,12 +262,47 @@ def _popen(args: list[str], **kwargs) -> subprocess.Popen:
     )
 
 
+def run_streaming(
+    args: list[str], on_percent=None, on_stage=None, extractor: bool = False
+) -> tuple[str, str, int]:
+    """Ejecuta la CLI y devuelve (stdout, stderr, código), avisando del progreso."""
+    proc = _popen(args, extractor=extractor)
+    err_parts: list[str] = []
+    drain = threading.Thread(
+        target=lambda: err_parts.append(proc.stderr.read()), daemon=True
+    )
+    drain.start()
+    out_lines: list[str] = []
+    for line in proc.stdout:
+        pct = progress_percent(line)
+        stage = None if pct is not None else parse_stage(line)
+        if pct is not None:
+            if on_percent is not None:
+                on_percent(pct)
+        elif stage is not None:
+            if on_stage is not None:
+                on_stage(*stage)
+        else:
+            out_lines.append(line)
+    proc.wait()
+    drain.join()
+    return "".join(out_lines), "".join(err_parts), proc.returncode
+
+
+NO_EXTRACTOR = (
+    "El extractor no está instalado. Instala PitchReplay-Extractor-Setup.exe "
+    "(GitHub Actions → Artifacts) en la carpeta del programa. Ver docs/extractor.md."
+)
+
+
 def _friendly_error(stderr: str) -> str:
     text = " ".join(stderr.split())
     if not text:
         return "La operación falló sin mensaje."
-    if "Open data unavailable" in text or "URLError" in text or "urlopen" in text:
-        return "No hay conexión con los datos abiertos. Comprueba tu internet."
+    if "Install extraction support" in text or "extractor no está instalado" in text:
+        return NO_EXTRACTOR
+    if "URLError" in text or "urlopen" in text or "Name or service not known" in text:
+        return "No hay conexión a internet. Compruébala e inténtalo de nuevo."
     return text[-600:]
 
 
@@ -164,7 +312,7 @@ def run_gui() -> int:
 
     root = tk.Tk()
     root.title("Pitch Replay")
-    root.minsize(600, 640)
+    root.minsize(620, 860)
     state = {"clip": None, "video": None, "busy": False}
     done: queue.Queue = queue.Queue()  # los hilos solo encolan; Tk se toca en el principal
 
@@ -192,8 +340,10 @@ def run_gui() -> int:
     def set_video(path: Path):
         state["video"] = path
         video_label.set(f"Vídeo: {path.name}\n{FASE2}")
+        for button in needs_video:
+            button.state(["!disabled"])
 
-    def run_task(args, label, on_done=None):
+    def run_task(args, label, on_done=None, extractor=False):
         if state["busy"]:
             return
         state["busy"] = True
@@ -202,9 +352,16 @@ def run_gui() -> int:
 
         def worker():
             try:
-                proc = _popen(args)
-                out, err = proc.communicate()
-                code = proc.returncode
+                out, err, code = run_streaming(
+                    args,
+                    lambda pct: done.put(
+                        lambda pct=pct: status.set(f"{label}: {pct} %")
+                    ),
+                    lambda stage, pct: done.put(
+                        lambda st=stage, pct=pct: status.set(f"{label} · {st}: {pct} %")
+                    ),
+                    extractor=extractor,
+                )
             except OSError as exc:
                 out, err, code = "", str(exc), 2
 
@@ -263,67 +420,128 @@ def run_gui() -> int:
             status.set("Vídeo cargado.")
         else:
             run_task(
-                fetch_args(value, workspace() / "videos"),
+                fetch_args(value, workspace() / "videos", QUALITIES[quality.get()]),
                 "Descargando vídeo (puede tardar)",
-                lambda out: set_video(Path(out.strip().splitlines()[-1])),
+                lambda out: set_video(Path(clean_path_line(out))),
             )
 
+    quality = tk.StringVar(value="720p (recomendado)")
+    ttk.Label(data, text="Calidad al descargar un enlace").grid(
+        row=2, column=0, sticky="w", padx=8
+    )
+    ttk.Combobox(
+        data, textvariable=quality, values=list(QUALITIES), state="readonly"
+    ).grid(row=2, column=1, columnspan=2, sticky="we", padx=8, pady=2)
     ttk.Button(data, text="Carpeta de clip…", command=browse_folder).grid(
-        row=2, column=0, sticky="we", padx=8, pady=6
+        row=3, column=0, sticky="we", padx=8, pady=6
     )
     ttk.Button(data, text="Archivo de vídeo…", command=browse_video).grid(
-        row=2, column=1, sticky="we", padx=8, pady=6
+        row=3, column=1, sticky="we", padx=8, pady=6
     )
     ttk.Button(data, text="Cargar", command=load_source).grid(
-        row=2, column=2, sticky="we", padx=8, pady=6
+        row=3, column=2, sticky="we", padx=8, pady=6
     )
     data.columnconfigure((0, 1, 2), weight=1)
 
-    imp = ttk.LabelFrame(data, text="O importa datos de tracking abiertos (no usa el vídeo de arriba)")
-    imp.grid(row=3, column=0, columnspan=3, sticky="we", padx=8, pady=(0, 8))
-    provider = tk.StringVar(value=next(iter(PROVIDERS)))
-    match_id = tk.StringVar(value="1")
-    start = tk.StringVar(value="00:00:00")
-    end = tk.StringVar(value="00:01:00")
-    ttk.Label(imp, text="Fuente").grid(row=0, column=0, sticky="w", padx=8)
-    ttk.Combobox(imp, textvariable=provider, values=list(PROVIDERS), state="readonly").grid(
-        row=0, column=1, sticky="we", padx=8, pady=2
-    )
-    for row, (text, var) in enumerate(
-        (
-            ("ID del partido", match_id),
-            ("Inicio (hh:mm:ss)", start),
-            ("Fin (hh:mm:ss)", end),
-        ),
-        start=1,
-    ):
-        ttk.Label(imp, text=text).grid(row=row, column=0, sticky="w", padx=8)
-        ttk.Entry(imp, textvariable=var).grid(row=row, column=1, sticky="we", padx=8, pady=2)
-
-    def import_open():
-        try:
-            s, e = parse_time(start.get()), parse_time(end.get())
-            key = PROVIDERS[provider.get()]
-            tag = f"{format_time(s)}-{format_time(e)}".replace(":", "")
-            folder = workspace() / "clips" / f"{key}_{match_id.get().strip()}_{tag}"
-            args = import_args(key, match_id.get(), s, e, folder)
-        except ValueError as exc:
-            messagebox.showwarning("Pitch Replay", str(exc))
-            return
-        run_task(args, "Importando datos", lambda _: set_clip(folder))
-
-    ttk.Button(imp, text="Importar", command=import_open).grid(
-        row=4, column=0, columnspan=2, sticky="we", padx=8, pady=6
-    )
-    imp.columnconfigure(1, weight=1)
 
     ttk.Label(root, textvariable=clip_label, foreground="#333").pack(fill="x", padx=14)
     ttk.Label(root, textvariable=video_label, foreground="#555", wraplength=560).pack(
         fill="x", padx=14
     )
 
-    # ---------- 2. capas ----------
-    opts = ttk.LabelFrame(root, text="2. Capas del replay")
+    # ---------- 2. vídeo -> replay ----------
+    conv = ttk.LabelFrame(root, text="2. Convertir el vídeo en replay (extractor)")
+    conv.pack(fill="x", padx=12, pady=6)
+    c_from, c_to = tk.StringVar(value="00:00:00"), tk.StringVar(value="00:01:00")
+    attack, device = tk.StringVar(value="No lo sé"), tk.StringVar(value="Automático")
+    for row, (text, var) in enumerate(
+        (("Desde (hh:mm:ss)", c_from), ("Hasta (hh:mm:ss)", c_to))
+    ):
+        ttk.Label(conv, text=text).grid(row=row, column=0, sticky="w", padx=8, pady=2)
+        ttk.Entry(conv, textvariable=var, width=12).grid(
+            row=row, column=1, sticky="we", padx=8, pady=2
+        )
+    ttk.Label(conv, text="El equipo local ataca").grid(row=2, column=0, sticky="w", padx=8)
+    ttk.Combobox(conv, textvariable=attack, values=list(ATAQUE), state="readonly").grid(
+        row=2, column=1, sticky="we", padx=8, pady=2
+    )
+    ttk.Label(conv, text="Calcular con").grid(row=3, column=0, sticky="w", padx=8)
+    ttk.Combobox(
+        conv, textvariable=device, values=list(DISPOSITIVOS), state="readonly"
+    ).grid(row=3, column=1, sticky="we", padx=8, pady=2)
+
+    def convert_window():
+        s, e = parse_time(c_from.get()), parse_time(c_to.get())
+        check_window(s, e)
+        return s, e
+
+    def convert_ready():
+        if not extractor_available():
+            messagebox.showinfo("Pitch Replay", NO_EXTRACTOR)
+            return None
+        try:
+            return convert_window()
+        except ValueError as exc:
+            messagebox.showwarning("Pitch Replay", str(exc))
+            return None
+
+    def calibrate():
+        window = convert_ready()
+        if window is None:
+            return
+        out = calibration_path(state["video"], *window)
+        out.parent.mkdir(parents=True, exist_ok=True)
+
+        def after(_):
+            status.set(
+                "Calibración guardada. Pulsa «Extraer»."
+                if out.is_file()
+                else "No se guardó la calibración (¿cerraste la ventana sin confirmar?)."
+            )
+
+        run_task(
+            calibrate_args(state["video"], *window, out),
+            "Calibrando el campo",
+            after,
+            extractor=True,
+        )
+
+    def extract():
+        window = convert_ready()
+        if window is None:
+            return
+        cal = calibration_path(state["video"], *window)
+        if not cal.is_file():
+            messagebox.showwarning(
+                "Pitch Replay",
+                "Primero calibra el campo con este mismo Desde/Hasta (botón 1).",
+            )
+            return
+        folder = clip_folder(state["video"], *window)
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        run_task(
+            extract_args(
+                state["video"], *window, cal, folder, ATAQUE[attack.get()], DISPOSITIVOS[device.get()]
+            ),
+            "Extrayendo jugadores",
+            lambda _: set_clip(folder),
+            extractor=True,
+        )
+
+    b_cal = ttk.Button(conv, text="1) Calibrar el campo (se abre otra ventana)", command=calibrate)
+    b_ext = ttk.Button(conv, text="2) Extraer jugadores y balón (tarda)", command=extract)
+    needs_video = (b_cal, b_ext)
+    b_cal.grid(row=4, column=0, columnspan=2, sticky="we", padx=8, pady=(6, 2))
+    b_ext.grid(row=5, column=0, columnspan=2, sticky="we", padx=8, pady=2)
+    ttk.Label(
+        conv,
+        text="Extractor: " + ("instalado" if extractor_available() else "NO instalado (ver docs/extractor.md)"),
+        foreground="#555",
+    ).grid(row=6, column=0, columnspan=2, sticky="w", padx=8, pady=(2, 6))
+    conv.columnconfigure(1, weight=1)
+
+    # ---------- 3. capas ----------
+    opts = ttk.LabelFrame(root, text="3. Capas del replay")
     opts.pack(fill="x", padx=12, pady=6)
     v_control, v_lines, v_trails, v_shape = (tk.BooleanVar() for _ in range(4))
     for i, (text, var) in enumerate(
@@ -362,8 +580,8 @@ def run_gui() -> int:
             labels=ETIQUETAS[label.get()],
         )
 
-    # ---------- 3. acciones ----------
-    act = ttk.LabelFrame(root, text="3. Acciones")
+    # ---------- 4. acciones ----------
+    act = ttk.LabelFrame(root, text="4. Acciones")
     act.pack(fill="x", padx=12, pady=6)
     size = tk.StringVar(value=SIZES[1])
     t_from, t_to = tk.StringVar(), tk.StringVar()
@@ -432,6 +650,8 @@ def run_gui() -> int:
     bar.pack(fill="x", padx=12, pady=(6, 0))
     ttk.Label(root, textvariable=status).pack(fill="x", padx=12, pady=(2, 10))
     set_clip(None)
+    for button in needs_video:
+        button.state(["disabled"])
     root.after(100, poll)
     root.mainloop()
     return 0

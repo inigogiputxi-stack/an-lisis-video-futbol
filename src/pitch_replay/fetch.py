@@ -10,8 +10,12 @@ def is_url(text: str) -> bool:
     return re.match(r"https?://\S+$", text.strip(), re.IGNORECASE) is not None
 
 
-def download_video(url: str, folder: Path, max_height: int = 1080) -> Path:
+def download_video(
+    url: str, folder: Path, max_height: int = 720, on_progress=None
+) -> Path:
     """Descarga el vídeo (MP4, hasta max_height) y devuelve la ruta del archivo.
+
+    ``on_progress(pct)`` recibe un entero 0-100 (se repite al pasar del vídeo al audio).
 
     El derecho a usar esa grabación es responsabilidad de quien la descarga.
     """
@@ -26,7 +30,21 @@ def download_video(url: str, folder: Path, max_height: int = 1080) -> Path:
 
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
+    last = {"pct": -1}
+
+    def hook(info):
+        if on_progress is None or info.get("status") != "downloading":
+            return
+        total = info.get("total_bytes") or info.get("total_bytes_estimate")
+        if not total:
+            return
+        pct = min(100, int(100 * info.get("downloaded_bytes", 0) / total))
+        if pct != last["pct"]:
+            last["pct"] = pct
+            on_progress(pct)
+
     options = {
+        "progress_hooks": [hook],
         "format": f"bv*[height<={max_height}]+ba/b[height<={max_height}]/b",
         "merge_output_format": "mp4",
         "outtmpl": str(folder / "%(title).80B [%(id)s].%(ext)s"),
@@ -34,6 +52,7 @@ def download_video(url: str, folder: Path, max_height: int = 1080) -> Path:
         "restrictfilenames": True,  # solo ASCII: sin emojis ni caracteres raros
         "noplaylist": True,
         "quiet": True,
+        "noprogress": True,  # la barra propia de yt-dlp ensucia la salida
         "no_warnings": True,
         "no_color": True,
     }

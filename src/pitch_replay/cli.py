@@ -6,17 +6,13 @@ from pathlib import Path
 import re
 import sys
 
-from kloppy.exceptions import KloppyError
-
 from .export import render_video
 from .fetch import download_video
-from .importers import import_open_data
 from .renderer import RenderOptions
 from .report import write_report
 from .stats import summary
 from .timeparse import parse_time
-from .synthetic import synthetic_clip
-from .tracking import load_clip, save_clip
+from .tracking import load_clip
 from .viewer import run_viewer
 
 
@@ -37,21 +33,12 @@ def _size(value):
 def _parser():
     parser = _Parser(prog="pitch-replay", description="Replay football tracking data")
     sub = parser.add_subparsers(dest="command", required=True)
-    demo = sub.add_parser("demo", help="download open data, or use the offline demo")
-    demo.add_argument("--offline", action="store_true")
-    demo.add_argument("--no-view", action="store_true")
-    demo.add_argument("-o", type=Path, default=Path("build/demo"))
-    importer = sub.add_parser("import", help="import open tracking data")
-    importer.add_argument("provider", choices=("metrica", "skillcorner"))
-    importer.add_argument("--match-id", required=True)
-    importer.add_argument("--start", type=parse_time, default=0.0)
-    importer.add_argument("--end", type=parse_time, default=60.0)
-    importer.add_argument("-o", type=Path, required=True)
     sub.add_parser("gui", help="abrir la ventana de inicio (en español)")
+    sub.add_parser("doctor", help="comprobar que el extractor está listo")
     fetch = sub.add_parser("fetch", help="descargar un vídeo desde un enlace")
     fetch.add_argument("url")
     fetch.add_argument("-o", type=Path, required=True, help="carpeta de destino")
-    fetch.add_argument("--max-height", type=int, default=1080)
+    fetch.add_argument("--max-height", type=int, default=720)
     report = sub.add_parser("report", help="exportar estadísticas a Excel o CSV")
     report.add_argument("folder", type=Path)
     report.add_argument("-o", type=Path, required=True, help=".xlsx o .csv")
@@ -165,6 +152,34 @@ def _extract_command(args):
         run_extract(args.video, args.o, cfg, progress)
 
 
+def _doctor() -> int:
+    """Diagnóstico del extractor: qué está instalado y con qué acelerador."""
+    import importlib
+    import importlib.metadata as metadata
+
+    missing = 0
+    for name, dist in (
+        ("cv2", "opencv-python"), ("torch", "torch"), ("rfdetr", "rfdetr"),
+        ("sklearn", "scikit-learn"), ("scipy", "scipy"), ("supervision", "supervision"),
+    ):
+        try:
+            importlib.import_module(name)
+            try:
+                version = metadata.version(dist)
+            except metadata.PackageNotFoundError:
+                version = "?"
+            print(f"OK       {name} {version}")
+        except Exception as exc:  # noqa: BLE001 - un diagnóstico debe seguir
+            missing += 1
+            print(f"FALTA    {name}: {' '.join(str(exc).split())[:100]}")
+    if not missing:
+        from .extract.device import select_device
+
+        print(f"OK       dispositivo automático: {select_device('auto')}")
+    print("Extractor listo." if not missing else "Extractor NO disponible.")
+    return 0 if not missing else 1
+
+
 def _utf8_streams() -> None:
     """Windows redirige stdout/stderr a cp1252: un emoji en un título lo rompería."""
     for stream in (sys.stdout, sys.stderr):
@@ -180,32 +195,21 @@ def main(argv: list[str] | None = None) -> int:
     _utf8_streams()
     try:
         args = _parser().parse_args(argv)
-        if args.command == "demo":
-            if args.offline:
-                clip = synthetic_clip()
-            else:
-                try:
-                    clip = import_open_data("metrica", 1, end_s=10.0)
-                except Exception as exc:
-                    print(
-                        f"Open data unavailable ({' '.join(str(exc).split())}); using synthetic demo",
-                        file=sys.stderr,
-                    )
-                    clip = synthetic_clip()
-            save_clip(clip, args.o)
-            if not args.no_view:
-                run_viewer(clip)
-        elif args.command == "import":
-            save_clip(
-                import_open_data(args.provider, args.match_id, args.start, args.end),
-                args.o,
-            )
-        elif args.command == "gui":
+        if args.command == "gui":
             from .gui import run_gui
 
             return run_gui()
+        elif args.command == "doctor":
+            return _doctor()
         elif args.command == "fetch":
-            print(download_video(args.url, args.o, args.max_height))
+            print(
+                download_video(
+                    args.url,
+                    args.o,
+                    args.max_height,
+                    on_progress=lambda pct: print(f"PROGRESO {pct}", flush=True),
+                )
+            )
         elif args.command == "report":
             print(write_report(load_clip(args.folder), args.o))
         elif args.command in ("calibrate", "extract"):
@@ -266,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
                     video=args.video,
                 )
         return 0
-    except (ValueError, OSError, RuntimeError, KloppyError) as exc:
+    except (ValueError, OSError, RuntimeError) as exc:
         print(f"pitch-replay: {' '.join(str(exc).split())}", file=sys.stderr)
         return 2
     except SystemExit as exc:
