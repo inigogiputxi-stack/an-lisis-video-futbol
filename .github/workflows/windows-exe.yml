@@ -2,6 +2,11 @@ name: Windows exe
 
 on:
   workflow_dispatch:
+    inputs:
+      extractor:
+        description: "Compilar también el extractor (tarda mucho más; sin probar)"
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 
@@ -17,26 +22,42 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Instalar dependencias
+      - name: Instalar dependencias (versión ligera, sin extractor)
         run: |
           python -m pip install --upgrade pip
           pip install . pyinstaller
 
+      - name: Tests (informativos; los de tiempo dependen del equipo)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          pip install pytest
+          $env:SDL_VIDEODRIVER = "dummy"
+          python -m pytest -q --ignore=tests/extract `
+            --deselect tests/test_renderer.py::test_frame_time_budget `
+            --deselect tests/test_stats.py::test_summary_sixty_seconds_under_two_seconds `
+            --deselect tests/test_position_stats.py::test_position_series_summary_and_budget
+
       - name: Compilar con PyInstaller
         run: pyinstaller packaging/pitch-replay.spec --noconfirm
 
-      - name: Prueba de humo
+      - name: Prueba de humo del programa empaquetado
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $exe = "dist\PitchReplay\PitchReplay-cli.exe"
           New-Item -ItemType Directory -Force build | Out-Null
-          & $exe demo --offline --no-view -o build\demo
-          if ($LASTEXITCODE -ne 0) { throw "demo falló" }
-          & $exe report build\demo -o build\estadisticas.xlsx
+          python -c "from pitch_replay.synthetic import synthetic_clip; from pitch_replay.tracking import save_clip; save_clip(synthetic_clip(5.0), 'build/clip')"
+          if ($LASTEXITCODE -ne 0) { throw "no se pudo crear el clip de prueba" }
+          $exe = "dist\PitchReplay\PitchReplay-cli.exe"
+          & $exe stats build\clip | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "stats falló" }
+          & $exe report build\clip -o build\estadisticas.xlsx
           if ($LASTEXITCODE -ne 0) { throw "report falló" }
-          & $exe render build\demo -o build\v.mp4 --size 640x360 --end 1
-          if ($LASTEXITCODE -ne 0) { throw "render falló" }
+          & $exe render build\clip -o build\v.mp4 --size 640x360 --end 1
+          if ($LASTEXITCODE -ne 0) { throw "render falló (¿ffmpeg no empaquetado?)" }
+          foreach ($f in "build\estadisticas.xlsx", "build\v.mp4") {
+            if (-not (Test-Path $f) -or (Get-Item $f).Length -eq 0) { throw "falta $f" }
+          }
 
       - name: Instalador (Inno Setup)
         shell: pwsh
@@ -50,7 +71,7 @@ jobs:
           name: PitchReplay-Setup
           path: installer/PitchReplay-Setup.exe
 
-      - name: Zip portable
+      - name: Versión portable (zip)
         shell: pwsh
         run: Compress-Archive -Path dist\PitchReplay -DestinationPath PitchReplay-portable.zip
 
@@ -58,3 +79,51 @@ jobs:
         with:
           name: PitchReplay-portable
           path: PitchReplay-portable.zip
+
+      - name: Publicar en Releases (solo con etiqueta v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            installer/PitchReplay-Setup.exe
+            PitchReplay-portable.zip
+
+  extractor:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.extractor }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar torch (CPU) y el extractor
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install ".[extract]" pyinstaller
+
+      - name: Diagnóstico de dependencias
+        run: python -m pitch_replay.cli doctor
+
+      - name: Compilar con PyInstaller
+        run: pyinstaller packaging/pitch-replay-extractor.spec --noconfirm
+
+      - name: Prueba de humo del extractor empaquetado
+        shell: pwsh
+        run: |
+          & "dist\PitchReplayExtractor\PitchReplay-Extractor-cli.exe" doctor
+          if ($LASTEXITCODE -ne 0) { throw "doctor falló: faltan módulos en el paquete" }
+
+      - name: Instalador del extractor (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\installer-extractor.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC falló" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PitchReplay-Extractor-Setup
+          path: installer/PitchReplay-Extractor-Setup.exe
