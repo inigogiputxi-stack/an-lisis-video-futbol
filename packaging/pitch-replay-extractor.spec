@@ -1,16 +1,19 @@
-
 # -*- mode: python ; coding: utf-8 -*-
-# Extractor de vídeo: PyTorch + Torchvision + RF-DETR + OpenCV
+
+# PitchReplay Extractor
+# PyTorch + Torchvision + RF-DETR + OpenCV
 
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, copy_metadata
 
 root = Path(SPECPATH).parent
 
-datas, binaries, hiddenimports = [], [], []
+datas = []
+binaries = []
+hiddenimports = []
 
-# Recopilar módulos, datos y binarios necesarios
-for package in (
+# Paquetes que deben incluirse en el ejecutable
+packages = [
     "torch",
     "torchvision",
     "skia",
@@ -24,18 +27,23 @@ for package in (
     "sklearn",
     "scipy",
     "cv2",
-):
+]
+
+for package in packages:
     try:
         d, b, h = collect_all(package)
+
         datas += d
         binaries += b
         hiddenimports += h
-        print(f"OK: recopilado {package}")
-    except Exception as exc:
-        print(f"AVISO: no se pudo recoger {package}: {exc}")
 
-# Metadatos de dependencias
-for dist in (
+        print(f"OK: recopilado {package}")
+
+    except Exception as exc:
+        print(f"AVISO: no se pudo recopilar {package}: {exc}")
+
+# Metadatos de paquetes
+distributions = [
     "torch",
     "torchvision",
     "transformers",
@@ -51,12 +59,15 @@ for dist in (
     "pyyaml",
     "rfdetr",
     "supervision",
-):
+]
+
+for dist in distributions:
     try:
         datas += copy_metadata(dist)
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"AVISO metadatos {dist}: {exc}")
 
+# Análisis del programa
 analysis = Analysis(
     [str(root / "packaging" / "launcher.py")],
     pathex=[str(root / "src")],
@@ -65,6 +76,10 @@ analysis = Analysis(
     hiddenimports=hiddenimports + [
         "pitch_replay.cli",
         "pitch_replay.extract.pipeline",
+        "torch",
+        "torchvision",
+        "torchvision.ops",
+        "torchvision._C",
     ],
     excludes=[
         "matplotlib",
