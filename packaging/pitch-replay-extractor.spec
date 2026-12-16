@@ -11,7 +11,8 @@ datas, binaries, hiddenimports = [], [], []
 
 # Recopilar módulos, datos y binarios necesarios
 for package in (
-    "torchvision",  # IMPORTANTE: añadido
+    "torch",
+    "torchvision",
     "skia",
     "pygame",
     "imageio_ffmpeg",
