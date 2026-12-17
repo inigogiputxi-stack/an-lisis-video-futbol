@@ -292,7 +292,10 @@ def preplace(session, reader, previous):
         points = project(A, points)
         image = current
     new.points = dict(zip(old.points, map(tuple, points)))
-    new.confirmed = []
+
+# Los puntos propagados se consideran confirmados.
+# Se podrán revisar y corregir posteriormente.
+new.confirmed = list(new.points)
 
 
 def run_calibrate(
