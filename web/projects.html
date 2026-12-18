@@ -1,0 +1,524 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101b2d">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Proyectos | PitchReplay</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: #0b1423;
+            color: white;
+        }
+
+        .container { max-width: 1000px; margin: auto; }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+
+        h1 { font-size: 25px; margin: 0; }
+        h1 span { color: #36a5ff; }
+
+        a { color: #65baff; text-decoration: none; }
+
+        .panel {
+            background: #142238;
+            border: 1px solid #263951;
+            border-radius: 12px;
+            padding: 22px;
+            margin-bottom: 20px;
+        }
+
+        h2 { font-size: 18px; margin-top: 0; }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 15px;
+        }
+
+        label {
+            display: block;
+            color: #aabbd0;
+            font-size: 13px;
+            margin-bottom: 7px;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            border-radius: 7px;
+            border: 1px solid #344962;
+            background: #0b1729;
+            color: white;
+            font: inherit;
+        }
+
+        textarea { min-height: 85px; resize: vertical; }
+
+        .full { grid-column: 1 / -1; }
+
+        button {
+            border: 0;
+            border-radius: 7px;
+            padding: 11px 16px;
+            font-weight: 600;
+            cursor: pointer;
+            background: #237fc4;
+            color: white;
+        }
+
+        button.secondary { background: #30445e; }
+        button.danger { background: #8e3540; }
+        button:disabled { opacity: .5; cursor: not-allowed; }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+            margin-top: 16px;
+        }
+
+        .project {
+            border: 1px solid #30445e;
+            background: #101d31;
+            border-radius: 9px;
+            padding: 17px;
+            margin-top: 12px;
+        }
+
+        .project h3 { margin: 0 0 9px; font-size: 17px; }
+        .project p { color: #aabbd0; font-size: 13px; margin: 5px 0; }
+
+        .project-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 13px;
+        }
+
+        .status {
+            color: #75d8b3;
+            font-size: 12px;
+            margin-top: 12px;
+        }
+
+        .empty {
+            color: #8fa1b8;
+            text-align: center;
+            padding: 25px 10px;
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 15px; }
+            .form-grid { grid-template-columns: 1fr; }
+            .full { grid-column: auto; }
+            .panel { padding: 17px; }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <header>
+        <h1>Pitch<span>Replay</span> · Proyectos</h1>
+        <a href="./index.html">← Volver al inicio</a>
+    </header>
+
+    <section class="panel">
+        <h2 id="formTitle">Crear nuevo proyecto</h2>
+
+        <form id="projectForm">
+            <div class="form-grid">
+
+                <div class="full">
+                    <label for="name">Nombre del proyecto *</label>
+                    <input id="name" required maxlength="100"
+                           placeholder="Ej. Análisis temporada 2026">
+                </div>
+
+                <div>
+                    <label for="team">Equipo propio</label>
+                    <input id="team" maxlength="100"
+                           placeholder="Nombre del equipo">
+                </div>
+
+                <div>
+                    <label for="opponent">Equipo rival</label>
+                    <input id="opponent" maxlength="100"
+                           placeholder="Nombre del rival">
+                </div>
+
+                <div>
+                    <label for="date">Fecha del partido</label>
+                    <input id="date" type="date">
+                </div>
+
+                <div>
+                    <label for="competition">Competición</label>
+                    <input id="competition" maxlength="100"
+                           placeholder="Liga, copa, amistoso...">
+                </div>
+
+                <div class="full">
+                    <label for="notes">Observaciones</label>
+                    <textarea id="notes" maxlength="2000"
+                              placeholder="Notas iniciales del análisis..."></textarea>
+                </div>
+
+            </div>
+
+            <div class="actions">
+                <button type="submit" id="saveButton">Guardar proyecto</button>
+                <button type="button" class="secondary"
+                        id="cancelButton" hidden>Cancelar edición</button>
+            </div>
+
+            <p class="status" id="formStatus" aria-live="polite"></p>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Mis proyectos</h2>
+
+        <div class="actions">
+            <button type="button" class="secondary" id="exportButton">
+                Exportar proyectos
+            </button>
+            <button type="button" class="secondary" id="importButton">
+                Importar proyectos
+            </button>
+            <input type="file" id="importFile"
+                   accept=".json,application/json" hidden>
+        </div>
+
+        <p class="status" id="storageStatus">
+            Preparando almacenamiento local...
+        </p>
+
+        <div id="projectList">
+            <div class="empty">Cargando proyectos...</div>
+        </div>
+    </section>
+
+</div>
+
+<script>
+(() => {
+    "use strict";
+
+    const DB_NAME = "PitchReplayDB";
+    const DB_VERSION = 1;
+    const STORE = "projects";
+
+    let database;
+    let editingId = null;
+
+    const form = document.getElementById("projectForm");
+    const list = document.getElementById("projectList");
+    const status = document.getElementById("formStatus");
+
+    const fields = {
+        name: document.getElementById("name"),
+        team: document.getElementById("team"),
+        opponent: document.getElementById("opponent"),
+        date: document.getElementById("date"),
+        competition: document.getElementById("competition"),
+        notes: document.getElementById("notes")
+    };
+
+    function openDatabase() {
+        return new Promise((resolve, reject) => {
+            if (!("indexedDB" in window)) {
+                reject(new Error("Este navegador no admite IndexedDB."));
+                return;
+            }
+
+            const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+            request.onupgradeneeded = () => {
+                const db = request.result;
+
+                if (!db.objectStoreNames.contains(STORE)) {
+                    const store = db.createObjectStore(STORE, {
+                        keyPath: "id"
+                    });
+                    store.createIndex("updatedAt", "updatedAt");
+                }
+            };
+
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    function transaction(mode, operation) {
+        return new Promise((resolve, reject) => {
+            const tx = database.transaction(STORE, mode);
+            const store = tx.objectStore(STORE);
+            let result;
+
+            try {
+                result = operation(store);
+            } catch (error) {
+                reject(error);
+                return;
+            }
+
+            tx.oncomplete = () => resolve(result?.result);
+            tx.onerror = () => reject(tx.error);
+            tx.onabort = () => reject(tx.error || new Error("Operación cancelada."));
+        });
+    }
+
+    function getAllProjects() {
+        return transaction("readonly", store => store.getAll());
+    }
+
+    function saveProject(project) {
+        return transaction("readwrite", store => store.put(project));
+    }
+
+    function deleteProject(id) {
+        return transaction("readwrite", store => store.delete(id));
+    }
+
+    function makeId() {
+        if (crypto.randomUUID) return crypto.randomUUID();
+
+        return "project-" + Date.now() + "-" +
+            Math.random().toString(16).slice(2);
+    }
+
+    function showDate(value) {
+        if (!value) return "Sin fecha";
+
+        const parts = value.split("-");
+        return parts.length === 3
+            ? `${parts[2]}/${parts[1]}/${parts[0]}`
+            : value;
+    }
+
+    function addText(parent, tag, value) {
+        const element = document.createElement(tag);
+        element.textContent = value;
+        parent.appendChild(element);
+        return element;
+    }
+
+    function addButton(parent, text, className, action) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = text;
+        button.className = className;
+        button.addEventListener("click", action);
+        parent.appendChild(button);
+    }
+
+    async function renderProjects() {
+        const projects = await getAllProjects();
+
+        projects.sort((a, b) =>
+            (b.updatedAt || "").localeCompare(a.updatedAt || "")
+        );
+
+        list.replaceChildren();
+
+        if (!projects.length) {
+            const empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "Todavía no tienes proyectos. Crea el primero arriba.";
+            list.appendChild(empty);
+            return;
+        }
+
+        for (const project of projects) {
+            const card = document.createElement("article");
+            card.className = "project";
+
+            addText(card, "h3", project.name);
+
+            addText(card, "p",
+                `${project.team || "Equipo sin definir"} vs ${project.opponent || "Rival sin definir"}`);
+
+            addText(card, "p",
+                `Fecha: ${showDate(project.date)} · ${project.competition || "Sin competición"}`);
+
+            if (project.notes) {
+                addText(card, "p", project.notes);
+            }
+
+            const actions = document.createElement("div");
+            actions.className = "project-actions";
+
+            addButton(actions, "Editar", "secondary", () => editProject(project));
+            addButton(actions, "Eliminar", "danger", () => removeProject(project));
+
+            card.appendChild(actions);
+            list.appendChild(card);
+        }
+    }
+
+    function resetForm() {
+        form.reset();
+        editingId = null;
+        document.getElementById("formTitle").textContent = "Crear nuevo proyecto";
+        document.getElementById("saveButton").textContent = "Guardar proyecto";
+        document.getElementById("cancelButton").hidden = true;
+        status.textContent = "";
+    }
+
+    function editProject(project) {
+        editingId = project.id;
+
+        for (const key of Object.keys(fields)) {
+            fields[key].value = project[key] || "";
+        }
+
+        document.getElementById("formTitle").textContent = "Editar proyecto";
+        document.getElementById("saveButton").textContent = "Guardar cambios";
+        document.getElementById("cancelButton").hidden = false;
+
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function removeProject(project) {
+        if (!confirm(`¿Quieres eliminar el proyecto "${project.name}"?`)) {
+            return;
+        }
+
+        await deleteProject(project.id);
+        await renderProjects();
+    }
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const now = new Date().toISOString();
+        const existing = editingId
+            ? (await getAllProjects()).find(p => p.id === editingId)
+            : null;
+
+        const project = {
+            id: editingId || makeId(),
+            name: fields.name.value.trim(),
+            team: fields.team.value.trim(),
+            opponent: fields.opponent.value.trim(),
+            date: fields.date.value,
+            competition: fields.competition.value.trim(),
+            notes: fields.notes.value.trim(),
+            createdAt: existing?.createdAt || now,
+            updatedAt: now,
+            schemaVersion: 1
+        };
+
+        if (!project.name) return;
+
+        try {
+            await saveProject(project);
+            resetForm();
+            status.textContent = "Proyecto guardado en este dispositivo.";
+            await renderProjects();
+        } catch (error) {
+            status.textContent = "No se ha podido guardar: " + error.message;
+        }
+    });
+
+    document.getElementById("cancelButton")
+        .addEventListener("click", resetForm);
+
+    document.getElementById("exportButton")
+        .addEventListener("click", async () => {
+            const projects = await getAllProjects();
+
+            const backup = {
+                application: "PitchReplay",
+                formatVersion: 1,
+                exportedAt: new Date().toISOString(),
+                projects
+            };
+
+            const blob = new Blob(
+                [JSON.stringify(backup, null, 2)],
+                { type: "application/json" }
+            );
+
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "pitchreplay-proyectos.json";
+            link.click();
+            URL.revokeObjectURL(url);
+        });
+
+    document.getElementById("importButton")
+        .addEventListener("click", () => {
+            document.getElementById("importFile").click();
+        });
+
+    document.getElementById("importFile")
+        .addEventListener("change", async event => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            try {
+                const backup = JSON.parse(await file.text());
+
+                if (backup.application !== "PitchReplay" ||
+                    !Array.isArray(backup.projects)) {
+                    throw new Error("El archivo no es una copia válida de PitchReplay.");
+                }
+
+                for (const project of backup.projects) {
+                    if (!project.id || !project.name) continue;
+
+                    await saveProject({
+                        ...project,
+                        schemaVersion: 1,
+                        updatedAt: new Date().toISOString()
+                    });
+                }
+
+                await renderProjects();
+                document.getElementById("storageStatus").textContent =
+                    "Importación completada.";
+            } catch (error) {
+                alert("No se pudo importar el archivo: " + error.message);
+            }
+
+            event.target.value = "";
+        });
+
+    async function start() {
+        try {
+            database = await openDatabase();
+            document.getElementById("storageStatus").textContent =
+                "Almacenamiento local activo en este dispositivo.";
+            await renderProjects();
+        } catch (error) {
+            document.getElementById("storageStatus").textContent =
+                "Error de almacenamiento: " + error.message;
+            list.textContent = "No se pueden cargar los proyectos.";
+        }
+    }
+
+    start();
+})();
+</script>
+</body>
+</html>
