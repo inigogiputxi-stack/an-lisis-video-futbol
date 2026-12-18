@@ -1,11 +1,26 @@
 """Servidor API de PitchReplay."""
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+
+from database import initialize_database
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Prepara los recursos al iniciar el servidor."""
+
+    initialize_database()
+
+    yield
+
 
 app = FastAPI(
     title="PitchReplay API",
     description="Servidor de proyectos y análisis de fútbol.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 
@@ -23,4 +38,5 @@ def health():
     return {
         "status": "ok",
         "service": "pitchreplay-api",
+        "database": "initialized",
     }
