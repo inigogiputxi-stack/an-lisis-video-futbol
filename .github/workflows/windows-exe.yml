@@ -51,8 +51,11 @@ jobs:
           python -c "from pitch_replay.synthetic import synthetic_clip; from pitch_replay.tracking import save_clip; save_clip(synthetic_clip(5.0), 'build/clip')"
           if ($LASTEXITCODE -ne 0) { throw "No se pudo crear el clip" }
 
-          $exe = "dist\PitchReplay\PitchReplay-cli.exe"
-
+          $exe = Join-Path $PWD "dist\PitchReplay\PitchReplay-cli.exe"
+          if (-not (Test-Path $exe)) {
+          throw "No se encuentra el ejecutable: $exe"
+          }
+  
           & $exe stats build\clip | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "stats falló" }
 
