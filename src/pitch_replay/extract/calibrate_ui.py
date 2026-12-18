@@ -1031,6 +1031,3 @@ def _save_session(session, reader, out):
         c.keyframes.sort(key=lambda k: k.frame)
 
     save_calibration(c, Path(out))
-
-        c.keyframes.sort(key=lambda k: k.frame)
-    save_calibration(c, Path(out))
