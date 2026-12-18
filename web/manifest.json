@@ -1,0 +1,16 @@
+{
+  "name": "PitchReplay Football Analysis",
+  "short_name": "PitchReplay",
+  "description": "Plataforma profesional de análisis de fútbol",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0b1423",
+  "theme_color": "#101b2d",
+  "lang": "es",
+  "categories": [
+    "sports",
+    "productivity"
+  ]
+}
