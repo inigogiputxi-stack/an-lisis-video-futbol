@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#101b2d">
+
+    <title>PitchReplay</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: #0b1423;
+            color: #ffffff;
+            min-height: 100vh;
+        }
+
+        .app {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 245px;
+            background: #101b2d;
+            border-right: 1px solid #26344a;
+            padding: 28px 18px;
+            flex-shrink: 0;
+        }
+
+        .logo {
+            font-size: 25px;
+            font-weight: 800;
+            letter-spacing: -1px;
+            margin-bottom: 8px;
+        }
+
+        .logo span {
+            color: #36a5ff;
+        }
+
+        .subtitle {
+            color: #8292a9;
+            font-size: 12px;
+            margin-bottom: 38px;
+        }
+
+        .menu-title {
+            color: #718198;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            margin: 25px 10px 12px;
+        }
+
+        .menu-item {
+            display: block;
+            padding: 13px 12px;
+            margin-bottom: 5px;
+            border-radius: 8px;
+            color: #bdc9d9;
+            font-size: 14px;
+            text-decoration: none;
+        }
+
+        .menu-item.active {
+            background: #203b5d;
+            color: #ffffff;
+            border-left: 3px solid #36a5ff;
+        }
+
+        .menu-item:hover {
+            background: #1c2d44;
+        }
+
+        .main {
+            flex: 1;
+            padding: 35px;
+            min-width: 0;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 35px;
+        }
+
+        .topbar h1 {
+            font-size: 25px;
+            font-weight: 700;
+        }
+
+        .status {
+            background: #173c35;
+            color: #69d6ae;
+            padding: 9px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+
+        .welcome {
+            background: linear-gradient(120deg, #173454, #17243b);
+            border: 1px solid #294969;
+            border-radius: 14px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+
+        .welcome h2 {
+            font-size: 24px;
+            margin-bottom: 12px;
+        }
+
+        .welcome p {
+            color: #b4c5d9;
+            line-height: 1.6;
+            max-width: 650px;
+            font-size: 14px;
+        }
+
+        .section-title {
+            font-size: 17px;
+            margin-bottom: 18px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .card {
+            background: #142238;
+            border: 1px solid #263951;
+            border-radius: 12px;
+            padding: 22px;
+            min-height: 145px;
+            transition: 0.2s;
+        }
+
+        .card:hover {
+            border-color: #36a5ff;
+            transform: translateY(-2px);
+        }
+
+        .card-icon {
+            font-size: 25px;
+            margin-bottom: 15px;
+        }
+
+        .card h3 {
+            font-size: 15px;
+            margin-bottom: 8px;
+        }
+
+        .card p {
+            color: #899bb2;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .bottom-info {
+            margin-top: 35px;
+            padding: 18px;
+            border-top: 1px solid #26344a;
+            color: #718198;
+            font-size: 12px;
+        }
+
+        @media (max-width: 900px) {
+            .sidebar {
+                width: 200px;
+            }
+
+            .grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .main {
+                padding: 25px;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .app {
+                display: block;
+            }
+
+            .sidebar {
+                width: 100%;
+                padding: 18px;
+                border-right: none;
+                border-bottom: 1px solid #26344a;
+            }
+
+            .subtitle {
+                margin-bottom: 15px;
+            }
+
+            .menu-title {
+                display: none;
+            }
+
+            .menu-item {
+                display: inline-block;
+                padding: 9px 10px;
+                font-size: 12px;
+                margin: 3px;
+            }
+
+            .main {
+                padding: 20px 15px;
+            }
+
+            .grid {
+                grid-template-columns: 1fr;
+            }
+
+            .topbar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .welcome {
+                padding: 22px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="app">
+
+    <aside class="sidebar">
+
+        <div class="logo">
+            Pitch<span>Replay</span>
+        </div>
+
+        <div class="subtitle">
+            FOOTBALL ANALYSIS PLATFORM
+        </div>
+
+        <div class="menu-title">GENERAL</div>
+
+        <a href="#" class="menu-item active">⌂ Inicio</a>
+        <a href="#" class="menu-item">▣ Proyectos</a>
+        <a href="#" class="menu-item">◉ Partidos</a>
+
+        <div class="menu-title">ANÁLISIS</div>
+
+        <a href="#" class="menu-item">▶ Análisis de vídeo</a>
+        <a href="#" class="menu-item">⚽ Campo táctico</a>
+        <a href="#" class="menu-item">↔ Cronología</a>
+        <a href="#" class="menu-item">▤ Estadísticas</a>
+
+        <div class="menu-title">GESTIÓN</div>
+
+        <a href="#" class="menu-item">♟ Equipos y jugadores</a>
+        <a href="#" class="menu-item">⚙ Configuración</a>
+
+    </aside>
+
+    <main class="main">
+
+        <header class="topbar">
+
+            <h1>Panel de control</h1>
+
+            <div class="status">
+                ● Plataforma preparada
+            </div>
+
+        </header>
+
+        <section class="welcome">
+
+            <h2>Bienvenido a PitchReplay</h2>
+
+            <p>
+                Plataforma de análisis y gestión del fútbol.
+                Organiza tus proyectos, analiza partidos,
+                etiqueta acciones y estudia el comportamiento
+                táctico de los equipos y jugadores.
+            </p>
+
+        </section>
+
+        <h2 class="section-title">Módulos de trabajo</h2>
+
+        <section class="grid">
+
+            <div class="card">
+                <div class="card-icon">📁</div>
+                <h3>Proyectos</h3>
+                <p>Organiza tus proyectos y sesiones de análisis.</p>
+            </div>
+
+            <div class="card">
+                <div class="card-icon">🎬</div>
+                <h3>Análisis de vídeo</h3>
+                <p>Reproduce vídeos y etiqueta acciones del partido.</p>
+            </div>
+
+            <div class="card">
+                <div class="card-icon">⚽</div>
+                <h3>Campo táctico</h3>
+                <p>Representa posiciones, movimientos y estructuras.</p>
+            </div>
+
+            <div class="card">
+                <div class="card-icon">⏱️</div>
+                <h3>Cronología</h3>
+                <p>Visualiza goles, tarjetas, cambios y acontecimientos.</p>
+            </div>
+
+            <div class="card">
+                <div class="card-icon">📊</div>
+                <h3>Estadísticas</h3>
+                <p>Consulta datos individuales y colectivos.</p>
+            </div>
+
+            <div class="card">
+                <div class="card-icon">♟</div>
+                <h3>Equipos y jugadores</h3>
+                <p>Gestiona plantillas, dorsales y datos de jugadores.</p>
+            </div>
+
+        </section>
+
+        <footer class="bottom-info">
+            PitchReplay · Football Analysis Platform · Versión Web
+        </footer>
+
+    </main>
+
+</div>
+
+</body>
+</html>
