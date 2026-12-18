@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - "Feature/pwa-shared-projects"
     paths:
       - "web/**"
       - ".github/workflows/deploy-web.yml"
@@ -29,24 +30,49 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download repository
+      - name: Download current production version
         uses: actions/checkout@v4
+        with:
+          ref: main
+          path: source-main
 
-      - name: Check web files
+      - name: Download preview version
+        uses: actions/checkout@v4
+        with:
+          ref: Feature/pwa-shared-projects
+          path: source-preview
+
+      - name: Prepare publication folders
         run: |
-          echo "Checking PitchReplay web files"
-          ls -la web
-          test -f web/index.html
-          test -f web/manifest.json
-          test -f web/service-worker.js
+          set -e
+
+          test -f source-main/web/index.html
+          test -f source-main/web/manifest.json
+          test -f source-main/web/service-worker.js
+
+          test -f source-preview/web/index.html
+          test -f source-preview/web/projects.html
+          test -f source-preview/web/manifest.json
+          test -f source-preview/web/service-worker.js
+
+          mkdir -p site/preview
+
+          cp -a source-main/web/. site/
+          cp -a source-preview/web/. site/preview/
+
+          echo "Production files:"
+          ls -la site
+
+          echo "Preview files:"
+          ls -la site/preview
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload PitchReplay Web
+      - name: Upload PitchReplay versions
         uses: actions/upload-pages-artifact@v4
         with:
-          path: "./web"
+          path: "./site"
           name: github-pages
 
       - name: Publish PitchReplay
