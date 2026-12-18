@@ -1,43 +1,122 @@
-# -*- mode: python ; coding: utf-8 -*-
-# Compilación ligera: visor + estadísticas + exportación. NO incluye el extractor
-# de vídeo (torch, rfdetr, opencv...), que pesaría varios GB.
-#   pyinstaller packaging/pitch-replay.spec --noconfirm
-from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_all
+# -*- mode: python ; coding: utf-8 -*-
+
+# PitchReplay Extractor
+# PyTorch + Torchvision + RF-DETR + OpenCV
+
+from pathlib import Path
+from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metadata
 
 root = Path(SPECPATH).parent
-datas, binaries, hiddenimports = [], [], []
-for package in ("skia", "pygame", "imageio_ffmpeg", "openpyxl", "yt_dlp"):
-    d, b, h = collect_all(package)
-    datas += d
-    binaries += b
-    hiddenimports += h
 
+datas = []
+binaries = []
+hiddenimports = []
+
+# Paquetes que deben incluirse en el ejecutable
+packages = [
+    "torch",
+    "torchvision",
+    "skia",
+    "pygame",
+    "imageio_ffmpeg",
+    "openpyxl",
+    "yt_dlp",
+    "rfdetr",
+    "transformers",
+    "supervision",
+    "sklearn",
+    "scipy",
+    "cv2",
+]
+
+for package in packages:
+    try:
+        d, b, h = collect_all(package)
+        datas += d
+        binaries += b
+        hiddenimports += h
+        print(f"OK: recopilado {package}")
+    except Exception as exc:
+        print(f"AVISO: no se pudo recopilar {package}: {exc}")
+
+# Incluir todos los submódulos del extractor.
+# Esto evita que PyInstaller omita módulos importados dinámicamente.
+extract_modules = [
+    "pitch_replay.extract",
+    "pitch_replay.extract.calibrate_ui",
+]
+
+for package in extract_modules:
+    try:
+        hiddenimports += collect_submodules(package)
+        print(f"OK: submódulos recopilados: {package}")
+    except Exception as exc:
+        print(f"AVISO: no se pudieron recopilar submódulos de {package}: {exc}")
+
+# Metadatos de paquetes
+distributions = [
+    "torch",
+    "torchvision",
+    "transformers",
+    "tokenizers",
+    "huggingface_hub",
+    "safetensors",
+    "tqdm",
+    "regex",
+    "requests",
+    "packaging",
+    "filelock",
+    "numpy",
+    "pyyaml",
+    "rfdetr",
+    "supervision",
+]
+
+for dist in distributions:
+    try:
+        datas += copy_metadata(dist)
+    except Exception as exc:
+        print(f"AVISO metadatos {dist}: {exc}")
+
+# Análisis del programa
 analysis = Analysis(
     [str(root / "packaging" / "launcher.py")],
     pathex=[str(root / "src")],
     binaries=binaries,
     datas=datas,
-    hiddenimports=hiddenimports + ["pitch_replay.cli", "pitch_replay.gui"],
+    hiddenimports=hiddenimports + [
+        "pitch_replay.cli",
+        "pitch_replay.extract.calibrate_ui",
+        "pitch_replay.extract.pipeline",
+        "torch",
+        "torchvision",
+        "torchvision.ops",
+        "torchvision._C",
+    ],
     excludes=[
-        "torch", "torchvision", "rfdetr", "cv2", "sklearn", "scipy", "supervision",
-        "tensorflow", "matplotlib", "IPython", "pytest", "ultralytics",
+        "matplotlib",
+        "IPython",
+        "pytest",
+        "tensorboard",
+        "ultralytics",
     ],
 )
+
 pyz = PYZ(analysis.pure)
 
-# Ventana (sin consola): doble clic.
-gui = EXE(
-    pyz, analysis.scripts, [], exclude_binaries=True,
-    name="PitchReplay", console=False,
-)
-# Consola: para la línea de comandos y para ver mensajes de error.
 cli = EXE(
-    pyz, analysis.scripts, [], exclude_binaries=True,
-    name="PitchReplay-cli", console=True,
+    pyz,
+    analysis.scripts,
+    [],
+    exclude_binaries=True,
+    name="PitchReplay-Extractor-cli",
+    console=True,
 )
+
 COLLECT(
-    gui, cli, analysis.binaries, analysis.datas,
-    name="PitchReplay",
+    cli,
+    analysis.binaries,
+    analysis.datas,
+    name="PitchReplayExtractor",
 )
