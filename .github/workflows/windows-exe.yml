@@ -43,21 +43,27 @@ jobs:
       - name: Compilar con PyInstaller
         run: pyinstaller packaging/pitch-replay.spec --noconfirm
 
+      - name: Comprobar ejecutable principal
+        shell: pwsh
+        run: |
+          $exe = "dist\PitchReplay\PitchReplay.exe"
+          if (-not (Test-Path $exe)) {
+            throw "No se ha generado el ejecutable principal: $exe"
+          }
+          Write-Host "Ejecutable encontrado: $exe"
+
       - name: Prueba de humo del programa
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force build | Out-Null
+
           python -c "from pitch_replay.synthetic import synthetic_clip; from pitch_replay.tracking import save_clip; save_clip(synthetic_clip(5.0), 'build/clip')"
           if ($LASTEXITCODE -ne 0) { throw "No se pudo crear el clip" }
 
           $exe = Join-Path $PWD "dist\PitchReplay\PitchReplay.exe"
-          if (-not (Test-Path $exe)) {
-          throw "No se encuentra el ejecutable: $exe"
-          }
-  
 
-            & $exe stats build\clip | Out-Null
+          & $exe stats build\clip | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "stats falló" }
 
           & $exe report build\clip -o build\estadisticas.xlsx
@@ -121,7 +127,7 @@ jobs:
             "src\pitch_replay\extract\calibrate_ui.py",
             "src\pitch_replay\extract\pipeline.py",
             "packaging\pitch-replay-extractor.spec",
-            "packaging\launcher.py"
+            "packaging\Launcher.py"
           )
 
           foreach ($file in $required) {
