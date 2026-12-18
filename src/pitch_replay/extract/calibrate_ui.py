@@ -274,28 +274,35 @@ def template_lines(length=105.0, width=68.0):
     return lines
 
 
+
 def preplace(session, reader, previous):
     """Propagate clicks only into an empty next keyframe, with failed flow left empty."""
     old, new = (
         session.calibration.keyframes[previous],
         session.calibration.keyframes[session.current],
     )
+
     if new.points or len(old.points) < 4 or new.frame <= old.frame:
         return
+
     points = np.array(list(old.points.values()), dtype=float)
     image = reader.read(old.frame)
+
     for frame in range(old.frame + 1, new.frame + 1):
         current = reader.read(frame)
         A = camera_motion(image, current)
+
         if A is None:
             return
+
         points = project(A, points)
         image = current
+
     new.points = dict(zip(old.points, map(tuple, points)))
 
-# Los puntos propagados se consideran confirmados.
-# Se podrán revisar y corregir posteriormente.
-new.confirmed = list(new.points)
+    # Los puntos propagados se consideran confirmados.
+    # Se podrán revisar y corregir posteriormente.
+    new.confirmed = list(new.points)
 
 
 def run_calibrate(
