@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from database import initialize_database
+from projects import router as projects_router
 
 
 @asynccontextmanager
@@ -22,6 +23,9 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+app.include_router(projects_router)
 
 
 @app.get("/")
