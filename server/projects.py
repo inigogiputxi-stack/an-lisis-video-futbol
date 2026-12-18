@@ -1,13 +1,15 @@
+
 """Gestión de proyectos de PitchReplay."""
 
 import json
 from datetime import datetime, timezone
-from sqlite3 import IntegrityError
 from contextlib import closing
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from psycopg import IntegrityError as PostgresIntegrityError
+from sqlite3 import IntegrityError as SQLiteIntegrityError
 
-from database import get_connection
+from database import execute, get_connection
 from models import ProjectModel
 from security import get_current_user
 
@@ -20,7 +22,18 @@ router = APIRouter(
 
 
 def current_time() -> str:
+    """Devuelve la fecha y hora UTC."""
+
     return datetime.now(timezone.utc).isoformat()
+
+
+def decode_project(value):
+    """Convierte el JSON de la base de datos en un diccionario."""
+
+    if isinstance(value, dict):
+        return value
+
+    return json.loads(value)
 
 
 @router.get("")
@@ -28,7 +41,8 @@ def list_projects(user: dict = Depends(get_current_user)):
     """Devuelve los proyectos del usuario autenticado."""
 
     with closing(get_connection()) as connection:
-        rows = connection.execute(
+        rows = execute(
+            connection,
             """
             SELECT project_json
             FROM projects
@@ -38,7 +52,7 @@ def list_projects(user: dict = Depends(get_current_user)):
             (user["id"],),
         ).fetchall()
 
-    return [json.loads(row["project_json"]) for row in rows]
+    return [decode_project(row["project_json"]) for row in rows]
 
 
 @router.get("/{project_id}")
@@ -49,7 +63,8 @@ def get_project(
     """Consulta un proyecto concreto."""
 
     with closing(get_connection()) as connection:
-        row = connection.execute(
+        row = execute(
+            connection,
             """
             SELECT project_json
             FROM projects
@@ -64,7 +79,7 @@ def get_project(
             detail="Project not found.",
         )
 
-    return json.loads(row["project_json"])
+    return decode_project(row["project_json"])
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -88,7 +103,8 @@ def create_project(
 
     with closing(get_connection()) as connection:
         try:
-            connection.execute(
+            execute(
+                connection,
                 """
                 INSERT INTO projects (
                     id,
@@ -111,7 +127,7 @@ def create_project(
             )
             connection.commit()
 
-        except IntegrityError:
+        except (SQLiteIntegrityError, PostgresIntegrityError):
             raise HTTPException(
                 status_code=409,
                 detail="Project already exists.",
@@ -137,7 +153,8 @@ def update_project(
     now = current_time()
 
     with closing(get_connection()) as connection:
-        row = connection.execute(
+        row = execute(
+            connection,
             """
             SELECT revision
             FROM projects
@@ -163,7 +180,8 @@ def update_project(
             "revision": revision,
         }
 
-        connection.execute(
+        execute(
+            connection,
             """
             UPDATE projects
             SET name = ?,
@@ -195,7 +213,8 @@ def delete_project(
     """Elimina un proyecto del usuario."""
 
     with closing(get_connection()) as connection:
-        cursor = connection.execute(
+        cursor = execute(
+            connection,
             """
             DELETE FROM projects
             WHERE id = ? AND user_id = ?
