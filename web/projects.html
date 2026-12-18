@@ -414,17 +414,53 @@
             ? (await getAllProjects()).find(p => p.id === editingId)
             : null;
 
-        const project = {
+                const project = {
+            ...existing,
+
             id: editingId || makeId(),
+            schemaVersion: 1,
+
             name: fields.name.value.trim(),
             team: fields.team.value.trim(),
             opponent: fields.opponent.value.trim(),
             date: fields.date.value,
             competition: fields.competition.value.trim(),
             notes: fields.notes.value.trim(),
+
             createdAt: existing?.createdAt || now,
             updatedAt: now,
-            schemaVersion: 1
+
+            match: existing?.match || {
+                venue: "",
+                homeTeam: "",
+                awayTeam: "",
+                duration: 90,
+                periods: 2
+            },
+
+            players: existing?.players || [],
+
+            video: existing?.video || {
+                filename: "",
+                duration: 0,
+                width: 0,
+                height: 0,
+                storageReference: ""
+            },
+
+            analysis: existing?.analysis || {
+                events: [],
+                positions: [],
+                tracking: [],
+                annotations: [],
+                calibration: null
+            },
+
+            sync: {
+                status: "local",
+                lastSyncedAt: existing?.sync?.lastSyncedAt || null,
+                revision: (existing?.sync?.revision || 0) + 1
+            }
         };
 
         if (!project.name) return;
