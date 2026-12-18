@@ -3,6 +3,7 @@
 import os
 import sqlite3
 from pathlib import Path
+from contextlib import closing
 
 
 def get_database_path() -> Path:
@@ -32,7 +33,7 @@ def get_connection() -> sqlite3.Connection:
 def initialize_database() -> None:
     """Crea las tablas necesarias si no existen."""
 
-    with get_connection() as connection:
+    with closing(get_connection()) as connection:
 
         connection.execute(
             """
@@ -60,3 +61,5 @@ def initialize_database() -> None:
             ON projects(updated_at)
             """
         )
+
+        connection.commit()
