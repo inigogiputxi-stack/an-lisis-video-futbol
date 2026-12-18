@@ -520,14 +520,53 @@
                     throw new Error("El archivo no es una copia válida de PitchReplay.");
                 }
 
-                for (const project of backup.projects) {
+                                for (const project of backup.projects) {
                     if (!project.id || !project.name) continue;
 
-                    await saveProject({
+                    const now = new Date().toISOString();
+
+                    const normalizedProject = {
                         ...project,
+
                         schemaVersion: 1,
-                        updatedAt: new Date().toISOString()
-                    });
+
+                        createdAt: project.createdAt || now,
+                        updatedAt: now,
+
+                        match: project.match || {
+                            venue: "",
+                            homeTeam: "",
+                            awayTeam: "",
+                            duration: 90,
+                            periods: 2
+                        },
+
+                        players: project.players || [],
+
+                        video: project.video || {
+                            filename: "",
+                            duration: 0,
+                            width: 0,
+                            height: 0,
+                            storageReference: ""
+                        },
+
+                        analysis: project.analysis || {
+                            events: [],
+                            positions: [],
+                            tracking: [],
+                            annotations: [],
+                            calibration: null
+                        },
+
+                        sync: {
+                            status: "local",
+                            lastSyncedAt: null,
+                            revision: project.sync?.revision || 1
+                        }
+                    };
+
+                    await saveProject(normalizedProject);
                 }
 
                 await renderProjects();
