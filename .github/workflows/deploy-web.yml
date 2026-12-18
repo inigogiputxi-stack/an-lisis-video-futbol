@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -29,7 +30,15 @@ jobs:
 
     steps:
       - name: Download repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
+
+      - name: Check web files
+        run: |
+          echo "Checking PitchReplay web files"
+          ls -la web
+          test -f web/index.html
+          test -f web/manifest.json
+          test -f web/service-worker.js
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -38,6 +47,7 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: "./web"
+          name: github-pages
 
       - name: Publish PitchReplay
         id: deployment
