@@ -1,8 +1,9 @@
-"""Autenticación y seguridad de PitchReplay API."""
+
+"""Autenticación mediante Supabase Auth."""
 
 import os
-import secrets
 
+import httpx
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -15,15 +16,15 @@ def get_current_user(
         bearer_scheme
     ),
 ) -> dict:
-    """Comprueba el token y devuelve el usuario autenticado."""
+    """Valida el token de sesión con Supabase Auth."""
 
-    expected_token = os.environ.get("PITCHREPLAY_API_TOKEN")
-    user_id = os.environ.get("PITCHREPLAY_USER_ID")
+    supabase_url = os.environ.get("SUPABASE_URL")
+    supabase_anon_key = os.environ.get("SUPABASE_ANON_KEY")
 
-    if not expected_token or not user_id:
+    if not supabase_url or not supabase_anon_key:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="API security is not configured.",
+            detail="Supabase authentication is not configured.",
         )
 
     if credentials is None:
@@ -33,14 +34,36 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    if not secrets.compare_digest(
-        credentials.credentials,
-        expected_token,
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication token.",
-            headers={"WWW-Authenticate": "Bearer"},
+    try:
+        response = httpx.get(
+            f"{supabase_url.rstrip('/')}/auth/v1/user",
+            headers={
+                "apikey": supabase_anon_key,
+                "Authorization": f"Bearer {credentials.credentials}",
+            },
+            timeout=10.0,
         )
 
-    return {"id": user_id}
+        if response.status_code != 200:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired session.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        user_data = response.json()
+        user_id = user_data.get("id")
+
+        if not user_id:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid user session.",
+            )
+
+        return {"id": user_id}
+
+    except httpx.RequestError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service unavailable.",
+        )
