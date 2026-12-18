@@ -187,6 +187,21 @@ class CalibrationSession:
         self.keyframe_frames = [k.frame for k in self.calibration.keyframes]
         self.current = min(self.current, len(self.keyframe_frames) - 1)
 
+        def clear_keyframe(self):
+        """Remove every landmark from the current keyframe."""
+        if not self.keyframe_frames:
+            return
+
+        self._remember()
+        k = self.calibration.keyframes[self.current]
+        k.points.clear()
+
+        if k.confirmed is not None:
+            k.confirmed.clear()
+
+        self.active_landmark = canonical_landmarks()[0]
+        self._status_cache.clear()
+
     def place_on_frame(self, frame: int, px: float, py: float) -> None:
         # A preview click explicitly becomes an edit of the displayed frame.
         self.add_keyframe(frame)
