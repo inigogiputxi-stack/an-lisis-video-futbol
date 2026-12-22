@@ -1,4 +1,5 @@
 
+
 """Pygame calibration editor with visible editing controls."""
 
 from copy import deepcopy
@@ -520,6 +521,105 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
             "GUARDAR",
         ]
 
+        notice = ""
+        notice_until = 0
+
+        def show_notice(message, duration=7000):
+            nonlocal notice, notice_until
+            notice = message
+            notice_until = pygame.time.get_ticks() + duration
+
+        def confirm_current():
+            session.accept_keyframe()
+            current_frame = session.keyframe_frames[session.current]
+            current_status = session.status()[current_frame]
+
+            if current_status["state"] == "fitted":
+                show_notice(
+                    f"FOTOGRAMA {reader.first + current_frame} "
+                    "CONFIRMADO Y CALIBRADO"
+                )
+            else:
+                show_notice(
+                    "FOTOGRAMA CONFIRMADO, PERO NO ES VÁLIDO: "
+                    + (
+                        current_status["error"]
+                        or "faltan puntos válidos"
+                    )
+                )
+
+        def save_and_close():
+            nonlocal running
+
+            problems = []
+
+            for frame, st in session.status().items():
+                real_frame = reader.first + frame
+
+                if st["state"] != "fitted":
+                    detail = (
+                        st["error"]
+                        or "calibración incompleta"
+                    )
+                    problems.append(
+                        f"Fotograma {real_frame}: {detail}"
+                    )
+                    continue
+
+                residual = st["residual_m"]
+
+                if (
+                    residual is not None
+                    and np.isfinite(residual)
+                    and residual > 3
+                ):
+                    problems.append(
+                        f"Fotograma {real_frame}: error "
+                        f"{residual:.2f} m (máximo permitido: 3 m)"
+                    )
+
+            if problems:
+                message = "NO SE PUEDE GUARDAR — " + " | ".join(
+                    problems[:2]
+                )
+
+                if len(problems) > 2:
+                    message += (
+                        f" | y {len(problems) - 2} fotogramas más"
+                    )
+
+                show_notice(message, 15000)
+                return
+
+            try:
+                _save_session(session, reader, out)
+            except Exception as exc:
+                show_notice(
+                    f"ERROR AL GUARDAR: {exc}",
+                    15000,
+                )
+                return
+
+            screen.fill((15, 25, 31))
+
+            message = font.render(
+                "CALIBRACIÓN GUARDADA CORRECTAMENTE",
+                True,
+                (120, 230, 150),
+            )
+
+            screen.blit(
+                message,
+                message.get_rect(
+                    center=screen.get_rect().center
+                ),
+            )
+
+            pygame.display.flip()
+            pygame.time.wait(900)
+
+            running = False
+
         while running and (
             max_frames is None or drawn < max_frames
         ):
@@ -543,7 +643,6 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
                 for n in names
             }
 
-            # Calculate visible button positions.
             button_width = max(90, (sw - 40) // 5)
             button_rects = []
 
@@ -559,7 +658,7 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
             for event in pygame.event.get():
 
                 if event.type == pygame.QUIT:
-                    running = False
+                    save_and_close()
 
                 elif event.type == pygame.VIDEORESIZE:
                     screen = pygame.display.set_mode(
@@ -574,10 +673,7 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
                     key = event.key
 
                     if key in (pygame.K_s, pygame.K_ESCAPE):
-                        _save_session(session, reader, out)
-
-                        if key == pygame.K_ESCAPE:
-                            running = False
+                        save_and_close()
 
                     elif key == pygame.K_TAB:
                         session.cycle_landmark()
@@ -588,7 +684,7 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
 
                     elif key == pygame.K_RETURN:
                         if chosen == session.keyframe_frames[session.current]:
-                            session.accept_keyframe()
+                            confirm_current()
 
                     elif (
                         key in (
@@ -669,14 +765,10 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
                                     session.clear_keyframe()
 
                                 elif action == "CONFIRMAR":
-                                    session.accept_keyframe()
+                                    confirm_current()
 
                                 elif action == "GUARDAR":
-                                    _save_session(
-                                        session,
-                                        reader,
-                                        out,
-                                    )
+                                    save_and_close()
 
                                 break
 
@@ -743,7 +835,6 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
                             cv2.LINE_AA,
                         )
 
-            # Draw the video image in the viewport.
             x, y, w, h = view.rect
 
             origin = view.to_screen((0, 0)) - [x, y]
@@ -775,7 +866,6 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
                 (x, y),
             )
 
-            # Draw calibration points without overlapping text labels.
             if chosen == k.frame:
                 screen.set_clip(
                     pygame.Rect(*view.rect)
@@ -807,7 +897,6 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
 
                 screen.set_clip(None)
 
-            # Draw the pitch diagram.
             for line in template_lines():
                 pygame.draw.lines(
                     screen,
@@ -835,7 +924,6 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
                     7 if n == session.active_landmark else 4,
                 )
 
-            # Cursor magnifier.
             cursor = view.to_image(
                 pygame.mouse.get_pos()
             )
@@ -883,7 +971,8 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
 
             detail = status["error"] or (
                 "error unknown (four points)"
-                if np.isnan(status["residual_m"])
+                if status["residual_m"] is None
+                or np.isnan(status["residual_m"])
                 else f"error {status['residual_m']:.2f} m"
             )
 
@@ -917,7 +1006,6 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
                 ),
             ]
 
-            # Keyframe status strip.
             cell = max(
                 1,
                 (sw - 30) / len(session.keyframe_frames),
@@ -958,18 +1046,56 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
                         (15 + i * cell, sh - 150),
                     )
 
-            # Draw status and keyboard instructions.
-            for text, xy in labels:
+            for label_text, xy in labels:
                 screen.blit(
                     font.render(
-                        text,
+                        label_text,
                         True,
                         (230, 238, 240),
                     ),
                     xy,
                 )
 
-            # Draw visible editing buttons.
+            if notice and pygame.time.get_ticks() < notice_until:
+                is_error = (
+                    notice.startswith("NO SE PUEDE")
+                    or notice.startswith("ERROR")
+                    or "NO ES VÁLIDO" in notice
+                )
+
+                notice_colour = (
+                    (255, 150, 125)
+                    if is_error
+                    else (130, 235, 160)
+                )
+
+                notice_surface = font.render(
+                    notice[:180],
+                    True,
+                    notice_colour,
+                )
+
+                notice_bg = pygame.Rect(
+                    12,
+                    sh - 190,
+                    min(sw - 24, notice_surface.get_width() + 20),
+                    28,
+                )
+
+                pygame.draw.rect(
+                    screen,
+                    (65, 35, 35)
+                    if is_error
+                    else (30, 65, 45),
+                    notice_bg,
+                    border_radius=5,
+                )
+
+                screen.blit(
+                    notice_surface,
+                    (notice_bg.x + 10, notice_bg.y + 6),
+                )
+
             for action, rect in button_rects:
                 pygame.draw.rect(
                     screen,
@@ -1002,7 +1128,8 @@ def _run_calibrate(reader, out, every_s=4.0, max_frames=None):
             drawn += 1
             clock.tick(30)
 
-        _save_session(session, reader, out)
+        # No guardar automáticamente al terminar el bucle.
+        # El guardado solo se realiza tras superar la validación.
 
     finally:
         pygame.display.quit()
