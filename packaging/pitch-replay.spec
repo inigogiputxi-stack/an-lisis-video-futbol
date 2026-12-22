@@ -1,20 +1,28 @@
 
-# -*- mode: python ; coding: utf-8 -*-
-
-# PitchReplay - Aplicación principal
-# Compilación ligera, sin PyTorch ni RF-DETR.
-
 from pathlib import Path
-from PyInstaller.utils.hooks import collect_all
 
-root = Path(SPECPATH).parent
+from PyInstaller.utils.hooks import collect_all, collect_submodules
+
+
+# Ruta principal del proyecto.
+root = Path(__file__).resolve().parent.parent
 
 datas = []
 binaries = []
 hiddenimports = []
 
+# Incluir los módulos internos del extractor,
+# incluido el localizador de puntos y la calibración.
+hiddenimports += collect_submodules("pitch_replay.extract")
+
+# Módulos principales de PitchReplay.
+hiddenimports += [
+    "pitch_replay.app",
+    "pitch_replay.cli",
+]
+
 # Dependencias de la aplicación principal.
-# No incluir aquí PyTorch ni RF-DETR: pertenecen al extractor.
+# PyTorch y RF-DETR pertenecen al extractor independiente.
 packages = [
     "pygame",
     "skia",
@@ -35,43 +43,59 @@ for package in packages:
     except Exception as exc:
         print(f"AVISO: no se pudo recopilar {package}: {exc}")
 
-# Análisis del programa principal.
-analysis = Analysis(
+
+# Analizar la aplicación.
+a = Analysis(
     [str(root / "packaging" / "Launcher.py")],
     pathex=[str(root / "src")],
     binaries=binaries,
     datas=datas,
-    hiddenimports=hiddenimports + [
-        "pitch_replay.app",
-        "pitch_replay.cli",
-    ],
+    hiddenimports=hiddenimports,
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
     excludes=[
-        "matplotlib",
-        "IPython",
-        "pytest",
-        "tensorboard",
         "torch",
         "torchvision",
         "rfdetr",
-        "ultralytics",
+        "transformers",
+        "supervision",
+        "sklearn",
+        "scipy",
     ],
+    noarchive=False,
+    optimize=0,
 )
 
-pyz = PYZ(analysis.pure)
+# Crear el archivo PYZ.
+pyz = PYZ(a.pure)
 
+# Generar el ejecutable.
 exe = EXE(
     pyz,
-    analysis.scripts,
+    a.scripts,
     [],
     exclude_binaries=True,
     name="PitchReplay",
-    console=True,
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=True,
+    console=False,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
 )
 
-COLLECT(
+# Construir la carpeta final de distribución.
+coll = COLLECT(
     exe,
-    analysis.binaries,
-    analysis.datas,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=True,
+    upx_exclude=[],
     name="PitchReplay",
 )
-
