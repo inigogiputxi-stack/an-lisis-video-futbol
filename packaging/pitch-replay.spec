@@ -1,28 +1,28 @@
 
-from pathlib import Path
+# -*- mode: python ; coding: utf-8 -*-
 
+# PitchReplay - Aplicación principal
+# Compilación ligera, sin PyTorch ni RF-DETR.
+
+from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
-
-# Ruta principal del proyecto.
-root = Path(__file__).resolve().parent.parent
+root = Path(SPECPATH).parent
 
 datas = []
 binaries = []
 hiddenimports = []
 
-# Incluir los módulos internos del extractor,
+# Incluir todos los módulos internos del extractor,
 # incluido el localizador de puntos y la calibración.
-hiddenimports += collect_submodules("pitch_replay.extract")
-
-# Módulos principales de PitchReplay.
-hiddenimports += [
-    "pitch_replay.app",
-    "pitch_replay.cli",
-]
+try:
+    hiddenimports += collect_submodules("pitch_replay.extract")
+    print("OK: recopilados los módulos de pitch_replay.extract")
+except Exception as exc:
+    print(f"AVISO: error recopilando pitch_replay.extract: {exc}")
 
 # Dependencias de la aplicación principal.
-# PyTorch y RF-DETR pertenecen al extractor independiente.
+# No incluir aquí PyTorch ni RF-DETR.
 packages = [
     "pygame",
     "skia",
@@ -43,59 +43,44 @@ for package in packages:
     except Exception as exc:
         print(f"AVISO: no se pudo recopilar {package}: {exc}")
 
-
-# Analizar la aplicación.
-a = Analysis(
+# Análisis del programa principal.
+analysis = Analysis(
     [str(root / "packaging" / "Launcher.py")],
     pathex=[str(root / "src")],
     binaries=binaries,
     datas=datas,
-    hiddenimports=hiddenimports,
-    hookspath=[],
-    hooksconfig={},
-    runtime_hooks=[],
+    hiddenimports=hiddenimports + [
+        "pitch_replay.app",
+        "pitch_replay.cli",
+        "pitch_replay.extract",
+        "pitch_replay.extract.calibrate_ui",
+    ],
     excludes=[
+        "matplotlib",
+        "IPython",
+        "pytest",
+        "tensorboard",
         "torch",
         "torchvision",
         "rfdetr",
-        "transformers",
-        "supervision",
-        "sklearn",
-        "scipy",
+        "ultralytics",
     ],
-    noarchive=False,
-    optimize=0,
 )
 
-# Crear el archivo PYZ.
-pyz = PYZ(a.pure)
+pyz = PYZ(analysis.pure)
 
-# Generar el ejecutable.
 exe = EXE(
     pyz,
-    a.scripts,
+    analysis.scripts,
     [],
     exclude_binaries=True,
     name="PitchReplay",
-    debug=False,
-    bootloader_ignore_signals=False,
-    strip=False,
-    upx=True,
-    console=False,
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
+    console=True,
 )
 
-# Construir la carpeta final de distribución.
-coll = COLLECT(
+COLLECT(
     exe,
-    a.binaries,
-    a.datas,
-    strip=False,
-    upx=True,
-    upx_exclude=[],
+    analysis.binaries,
+    analysis.datas,
     name="PitchReplay",
 )
