@@ -174,7 +174,10 @@ def run_extract(
             else RFDetrDetector(device=config.device)
         )
         detect_key = _key(
-            source, detector, shots, Path(__file__).with_name("detect.py").read_text()
+            source,
+            detector,
+            shots,
+            "pitch-replay-detector-v2",
         )
         det_path = cache / f"detections-{detect_key}.parquet"
 
