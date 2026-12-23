@@ -24,7 +24,8 @@ echo.
 echo Compilando extractor...
 pyinstaller packaging\pitch-replay-extractor.spec --noconfirm --clean || goto :error
 
-set ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe
+set ISCC=%ProgramFiles(x86)%\Inno Setup 7\ISCC.exe
+if not exist "%ISCC%" set ISCC=%ProgramFiles%\Inno Setup 7\ISCC.exe
 
 if not exist "%ISCC%" (
     echo.
