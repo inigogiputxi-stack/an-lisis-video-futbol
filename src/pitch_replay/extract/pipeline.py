@@ -212,10 +212,7 @@ def run_extract(
             mapper,
             shots,
             tracks,
-            Path(__file__).with_name("calibration.py").read_text(),
-            Path(__file__).with_name("auto_pitch.py").read_text(),
-            Path(__file__).with_name("homography.py").read_text(),
-            Path(__file__).with_name("pitch_model.py").read_text(),
+            "pitch-replay-mapping-v2",
         )
         map_path = cache / f"mappings-{mapping_key}.npz"
 
