@@ -1,8 +1,9 @@
 
+
 # -*- mode: python ; coding: utf-8 -*-
 
 # PitchReplay - Aplicación principal
-# Compilación ligera, sin PyTorch ni RF-DETR.
+# Aplicación ligera, sin PyTorch ni RF-DETR.
 
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, collect_submodules
@@ -13,16 +14,10 @@ datas = []
 binaries = []
 hiddenimports = []
 
-# Incluir todos los módulos internos del extractor,
-# incluido el localizador de puntos y la calibración.
-try:
-    hiddenimports += collect_submodules("pitch_replay.extract")
-    print("OK: recopilados los módulos de pitch_replay.extract")
-except Exception as exc:
-    print(f"AVISO: error recopilando pitch_replay.extract: {exc}")
+# Módulos internos necesarios para calibración y localización.
+hiddenimports += collect_submodules("pitch_replay.extract")
 
 # Dependencias de la aplicación principal.
-# No incluir aquí PyTorch ni RF-DETR.
 packages = [
     "pygame",
     "skia",
@@ -43,9 +38,8 @@ for package in packages:
     except Exception as exc:
         print(f"AVISO: no se pudo recopilar {package}: {exc}")
 
-# Análisis del programa principal.
 analysis = Analysis(
-    [str(root / "packaging" / "Launcher.py")],
+    [str(root / "packaging" / "launcher.py")],
     pathex=[str(root / "src")],
     binaries=binaries,
     datas=datas,
@@ -75,7 +69,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name="PitchReplay",
-    console=True,
+    console=False,
 )
 
 COLLECT(
