@@ -1,24 +1,53 @@
+
 @echo off
-rem Compila el .exe y el instalador en Windows. Requiere Python 3.12 e Inno Setup 6.
 setlocal
 cd /d "%~dp0\.."
+
+echo ==========================================
+echo       COMPILANDO PITCH REPLAY
+echo ==========================================
+
 py -3.12 -m venv .venv-build || goto :error
 call .venv-build\Scripts\activate || goto :error
+
 python -m pip install --upgrade pip || goto :error
-pip install . pyinstaller || goto :error
-pyinstaller packaging\pitch-replay.spec --noconfirm || goto :error
-set ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe
-if not exist "%ISCC%" (
-  echo.
-  echo Listo: dist\PitchReplay\PitchReplay.exe  ^(portable^)
-  echo Para crear el instalador instala Inno Setup 6 y vuelve a ejecutar este script.
-  exit /b 0
-)
-"%ISCC%" packaging\installer.iss || goto :error
+
 echo.
-echo Listo: installer\PitchReplay-Setup.exe
+echo Instalando PitchReplay y dependencias del extractor...
+pip install ".[extract]" pyinstaller || goto :error
+
+echo.
+echo Compilando aplicacion principal...
+pyinstaller packaging\pitch-replay.spec --noconfirm --clean || goto :error
+
+echo.
+echo Compilando extractor...
+pyinstaller packaging\pitch-replay-extractor.spec --noconfirm --clean || goto :error
+
+set ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe
+
+if not exist "%ISCC%" (
+    echo.
+    echo ERROR: No se encuentra Inno Setup 6.
+    echo Instala Inno Setup 6 y vuelve a ejecutar este archivo.
+    goto :error
+)
+
+echo.
+echo Generando instalador unico...
+"%ISCC%" packaging\installer.iss || goto :error
+
+echo.
+echo ==========================================
+echo COMPILACION COMPLETADA
+echo ==========================================
+echo Instalador: installer\PitchReplay-Setup.exe
 exit /b 0
+
 :error
 echo.
-echo Algo ha fallado. Revisa el mensaje de arriba.
+echo ==========================================
+echo ERROR EN LA COMPILACION
+echo Revisa el mensaje anterior.
+echo ==========================================
 exit /b 1
