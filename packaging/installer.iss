@@ -1,5 +1,5 @@
-; Instalador de Windows (Inno Setup 6). Se ejecuta tras compilar con PyInstaller:
-;   ISCC.exe packaging\installer.iss     -> installer\PitchReplay-Setup.exe
+
+; Instalador único de Pitch Replay y su extractor.
 #define MyAppName "Pitch Replay"
 #define MyAppVersion "0.1.0"
 
@@ -26,7 +26,13 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "desktopicon"; Description: "Crear un icono en el escritorio"; GroupDescription: "Accesos directos:"
 
 [Files]
+; Aplicación principal
 Source: "..\dist\PitchReplay\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+; Extractor completo dentro de la carpeta extractor
+Source: "..\dist\PitchReplayExtractor\*"; DestDir: "{app}\extractor"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+; Documentación
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\dependencies.md"; DestDir: "{app}\licencias"; Flags: ignoreversion
 
