@@ -259,10 +259,7 @@ def run_extract(
         mappings = stage("pitch mapping", mapping)
         length = getattr(getattr(mapper, "calibration", None), "pitch_length", 105.0)
         width = getattr(getattr(mapper, "calibration", None), "pitch_width", 68.0)
-        view_path = (
-            cache
-            / f"view-{_key(mapping_key, length, width, Path(__file__).with_name('homography.py').read_text())}.parquet"
-        )
+        view_path = cache / f"view-{_key(mapping_key, length, width, 'pitch-replay-view-v2')}.parquet"
 
         def camera_view():
             if view_path.exists():
