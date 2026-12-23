@@ -340,7 +340,7 @@ def run_extract(
 
         pos = stage("projection", positions)
         colour_key = _key(
-            source, tracks, Path(__file__).with_name("teams.py").read_text()
+            source, tracks, "pitch-replay-teams-v2"
         )
         colour_path = cache / f"colours-{colour_key}.parquet"
 
