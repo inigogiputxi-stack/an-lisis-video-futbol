@@ -21,6 +21,8 @@ class PlayerStatistics:
     duels_won: int = 0
     duels_lost: int = 0
 
+    ball_losses: int = 0
+
     carries: int = 0
     dribbles: int = 0
     shots: int = 0
@@ -64,8 +66,6 @@ def calculate_player_statistics(
     registry: ActionRegistry,
     player_id: str,
 ) -> PlayerStatistics:
-    """Calcula las estadisticas confirmadas de un jugador."""
-
     statistics = PlayerStatistics(player_id=player_id)
 
     actions = [
@@ -107,6 +107,9 @@ def calculate_player_statistics(
                 statistics.duels_won += 1
             elif outcome == "lost":
                 statistics.duels_lost += 1
+
+        elif action_type == "ball_loss":
+            statistics.ball_losses += 1
 
         elif action_type == "carry":
             statistics.carries += 1
