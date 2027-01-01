@@ -193,6 +193,10 @@ class Match:
     id: str
     home_team: Team
     away_team: Team
+    
+    home_squad: list[str] = field(default_factory=list)
+    away_squad: list[str] = field(default_factory=list)
+
 
     competition: str | None = None
     matchday: str | None = None
