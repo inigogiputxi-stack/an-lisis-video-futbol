@@ -1,5 +1,4 @@
 
-
 # Modelos principales del dominio de PitchReplay IA
 
 from dataclasses import dataclass, field
@@ -39,6 +38,7 @@ MatchStatus = Literal[
     "archived",
 ]
 
+
 @dataclass
 class Player:
     id: str
@@ -48,13 +48,6 @@ class Player:
     is_available: bool = True
 
     def __post_init__(self):
-        if self.status not in (
-    "created",
-    "in_progress",
-    "completed",
-    "archived",
-):
-    raise ValueError("El estado del partido no es válido.")
         if not self.id:
             raise ValueError("El jugador necesita un identificador.")
 
@@ -87,7 +80,6 @@ class Team:
     id: str
     name: str
     players: list[Player] = field(default_factory=list)
-
     coach: str | None = None
     colour: str | None = None
     staff: list[StaffMember] = field(default_factory=list)
@@ -221,6 +213,14 @@ class Match:
     status: MatchStatus = "created"
 
     def __post_init__(self):
+        if self.status not in (
+            "created",
+            "in_progress",
+            "completed",
+            "archived",
+        ):
+            raise ValueError("El estado del partido no es válido.")
+
         if not self.id:
             raise ValueError("El partido necesita un identificador.")
 
