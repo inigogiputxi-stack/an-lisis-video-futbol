@@ -34,6 +34,12 @@ class TemplateLibrary:
         if secondary_count > 4:
             raise ValueError("Solo se permiten cuatro equipos secundarios.")
 
+        if (
+            self._primary_team_id is not None
+            and self._primary_team_id not in self._teams
+        ):
+            raise ValueError("El equipo principal no existe en la biblioteca.")
+
     def _save(self) -> None:
         save_template_library(
             self.path,
@@ -67,12 +73,31 @@ class TemplateLibrary:
 
         self._save()
 
+    def update_team(self, team: Team) -> None:
+        if team.id not in self._teams:
+            raise ValueError("El equipo no existe en la biblioteca.")
+
+        previous_team = self._teams[team.id]
+        self._teams[team.id] = team
+
+        try:
+            self._save()
+        except Exception:
+            self._teams[team.id] = previous_team
+            raise
+
     def set_primary_team(self, team_id: str) -> None:
         if team_id not in self._teams:
             raise ValueError("El equipo no existe en la biblioteca.")
 
+        previous_primary = self._primary_team_id
         self._primary_team_id = team_id
-        self._save()
+
+        try:
+            self._save()
+        except Exception:
+            self._primary_team_id = previous_primary
+            raise
 
     def get_primary_team(self) -> Team | None:
         if self._primary_team_id is None:
@@ -107,9 +132,16 @@ class TemplateLibrary:
             raise ValueError("El equipo no existe en la biblioteca.")
 
         removed = self._teams.pop(team_id)
+        previous_primary = self._primary_team_id
 
         if self._primary_team_id == team_id:
             self._primary_team_id = None
 
-        self._save()
+        try:
+            self._save()
+        except Exception:
+            self._teams[team_id] = removed
+            self._primary_team_id = previous_primary
+            raise
+
         return removed
