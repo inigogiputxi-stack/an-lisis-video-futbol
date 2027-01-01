@@ -110,9 +110,14 @@ def test_substitution_records_event_and_minute(match):
     assert match.events == [event]
 
 
+
 def test_substitution_rejects_player_not_on_field(match):
     with pytest.raises(ValueError, match="actualmente en el campo"):
-        perform(match, outgoing_player_id="p4")
+        perform(
+            match,
+            outgoing_player_id="p4",
+            incoming_player_id="p2",
+        )
 
     assert match.events == []
 
