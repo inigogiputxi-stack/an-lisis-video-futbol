@@ -579,7 +579,7 @@ def test_staff_removal_is_persisted(tmp_path):
     reloaded = TemplateLibrary(path)
 
     assert reloaded.get_team("team-1").staff == []
-    def test_set_coach(tmp_path):
+def test_set_coach(tmp_path):
     library = TemplateLibrary(tmp_path / "templates.json")
     library.add_team(create_team("team-1", "Equipo"))
 
