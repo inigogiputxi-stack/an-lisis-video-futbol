@@ -1,3 +1,4 @@
+
 # Modelos principales del dominio de PitchReplay IA
 
 from dataclasses import dataclass, field
@@ -88,6 +89,13 @@ class Team:
 
         if len(player_ids) != len(set(player_ids)):
             raise ValueError("Hay jugadores con identificadores repetidos.")
+
+        shirt_numbers = [
+            player.shirt_number for player in self.players
+        ]
+
+        if len(shirt_numbers) != len(set(shirt_numbers)):
+            raise ValueError("Hay jugadores con dorsales repetidos.")
 
         staff_ids = [member.id for member in self.staff]
 
