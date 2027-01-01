@@ -275,6 +275,7 @@ class MatchStorage:
                 cls._event_to_dict(event)
                 for event in match.events
             ],
+            "status": match.status,
         }
 
     @classmethod
@@ -304,4 +305,5 @@ class MatchStorage:
                 cls._event_from_dict(event)
                 for event in data.get("events", [])
             ],
+            status=data.get("status", "created"),
         )
