@@ -3,6 +3,9 @@
 
 from copy import deepcopy
 
+from pitch_replay.domain.formation_layout import (
+    create_starters_for_formation,
+)
 from pitch_replay.domain.match_lifecycle import ensure_match_editable
 from pitch_replay.domain.models import Lineup, Match
 
@@ -62,6 +65,51 @@ def set_match_lineup(match: Match, lineup: Lineup) -> Lineup:
         match.away_lineup = saved_lineup
 
     return saved_lineup
+
+
+def set_match_lineup_formation(
+    match: Match,
+    team_id: str,
+    formation: str,
+    starter_ids: list[str],
+    substitutes: list[str] | None = None,
+) -> Lineup:
+    """
+    Crea una alineación colocando automáticamente a los titulares.
+
+    El orden de starter_ids determina las posiciones:
+    portero, defensas, centrocampistas y delanteros.
+
+    Si no se proporciona una nueva lista de suplentes y ya existe
+    una alineación, se conservan los suplentes anteriores.
+    """
+
+    ensure_match_editable(match)
+    _get_team(match, team_id)
+
+    if substitutes is None:
+        current_lineup = get_match_lineup(match, team_id)
+        substitute_ids = (
+            list(current_lineup.substitutes)
+            if current_lineup is not None
+            else []
+        )
+    else:
+        substitute_ids = list(substitutes)
+
+    starters = create_starters_for_formation(
+        formation,
+        starter_ids,
+    )
+
+    lineup = Lineup(
+        team_id=team_id,
+        formation=formation.strip(),
+        starters=starters,
+        substitutes=substitute_ids,
+    )
+
+    return set_match_lineup(match, lineup)
 
 
 def get_match_lineup(match: Match, team_id: str) -> Lineup | None:
