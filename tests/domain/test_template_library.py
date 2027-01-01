@@ -579,3 +579,76 @@ def test_staff_removal_is_persisted(tmp_path):
     reloaded = TemplateLibrary(path)
 
     assert reloaded.get_team("team-1").staff == []
+    def test_set_coach(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(create_team("team-1", "Equipo"))
+
+    library.set_coach("team-1", "Entrenador principal")
+
+    assert library.get_team("team-1").coach == "Entrenador principal"
+
+
+def test_update_coach(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(
+        Team(
+            id="team-1",
+            name="Equipo",
+            coach="Entrenador antiguo",
+        )
+    )
+
+    library.set_coach("team-1", "Entrenador nuevo")
+
+    assert library.get_team("team-1").coach == "Entrenador nuevo"
+
+
+def test_remove_coach(tmp_path):
+    library = TemplateLibrary(
+        tmp_path / "templates.json"
+    )
+    library.add_team(
+        Team(
+            id="team-1",
+            name="Equipo",
+            coach="Entrenador",
+        )
+    )
+
+    library.set_coach("team-1", None)
+
+    assert library.get_team("team-1").coach is None
+
+
+def test_empty_coach_name_becomes_none(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(create_team("team-1", "Equipo"))
+
+    library.set_coach("team-1", "   ")
+
+    assert library.get_team("team-1").coach is None
+
+
+def test_coach_changes_are_persisted(tmp_path):
+    path = tmp_path / "templates.json"
+    library = TemplateLibrary(path)
+    library.add_team(create_team("team-1", "Equipo"))
+
+    library.set_coach("team-1", "Entrenador principal")
+
+    reloaded = TemplateLibrary(path)
+
+    assert (
+        reloaded.get_team("team-1").coach
+        == "Entrenador principal"
+    )
+
+
+def test_set_coach_rejects_unknown_team(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+
+    try:
+        library.set_coach("unknown", "Entrenador")
+        assert False, "No debería aceptar un equipo inexistente."
+    except ValueError:
+        pass
