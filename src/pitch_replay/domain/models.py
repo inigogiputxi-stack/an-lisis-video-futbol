@@ -1,4 +1,5 @@
 
+
 # Modelos principales del dominio de PitchReplay IA
 
 from dataclasses import dataclass, field
@@ -214,3 +215,30 @@ class Match:
 
         if self.home_score < 0 or self.away_score < 0:
             raise ValueError("El resultado no puede ser negativo.")
+
+        # Comprobar que la alineación local pertenece al equipo local.
+        if self.home_lineup is not None:
+            if self.home_lineup.team_id != self.home_team.id:
+                raise ValueError(
+                    "La alineacion local debe pertenecer al equipo local."
+                )
+
+        # Comprobar que la alineación visitante pertenece al equipo visitante.
+        if self.away_lineup is not None:
+            if self.away_lineup.team_id != self.away_team.id:
+                raise ValueError(
+                    "La alineacion visitante debe pertenecer al equipo visitante."
+                )
+
+        # Comprobar que todos los eventos pertenecen a uno de los dos equipos.
+        participating_team_ids = {
+            self.home_team.id,
+            self.away_team.id,
+        }
+
+        for event in self.events:
+            if event.team_id not in participating_team_ids:
+                raise ValueError(
+                    "Un evento pertenece a un equipo que no participa "
+                    "en este partido."
+                )
