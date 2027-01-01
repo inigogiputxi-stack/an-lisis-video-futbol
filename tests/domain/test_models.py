@@ -1,3 +1,4 @@
+
 import pytest
 
 from pitch_replay.domain.models import (
@@ -55,6 +56,28 @@ def test_team_rejects_duplicate_player_ids():
 
     with pytest.raises(ValueError):
         Team(id="home", name="Local", players=players)
+
+
+def test_team_rejects_duplicate_shirt_numbers():
+    players = [
+        Player(id="p1", name="Jugador 1", shirt_number=10),
+        Player(id="p2", name="Jugador 2", shirt_number=10),
+    ]
+
+    with pytest.raises(ValueError, match="dorsales repetidos"):
+        Team(id="home", name="Local", players=players)
+
+
+def test_team_accepts_different_shirt_numbers():
+    players = [
+        Player(id="p1", name="Jugador 1", shirt_number=1),
+        Player(id="p2", name="Jugador 2", shirt_number=10),
+        Player(id="p3", name="Jugador 3", shirt_number=99),
+    ]
+
+    team = Team(id="home", name="Local", players=players)
+
+    assert [player.shirt_number for player in team.players] == [1, 10, 99]
 
 
 def test_lineup_position_coordinates():
