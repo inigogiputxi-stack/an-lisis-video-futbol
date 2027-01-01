@@ -40,6 +40,8 @@ def match():
         id="match-001",
         home_team=home,
         away_team=away,
+        home_squad=["p1", "p2", "p3"],
+        away_squad=["p4"],
     )
 
 
@@ -128,6 +130,38 @@ def test_reject_substitute_outside_roster(match):
 
     with pytest.raises(ValueError, match="suplente no pertenece"):
         set_match_lineup(match, lineup)
+
+
+def test_reject_unconvoked_starter(match):
+    match.home_squad.remove("p1")
+
+    lineup = Lineup(
+        team_id="home",
+        formation="4-3-3",
+        starters=[
+            LineupPosition("p1", 0.5, 0.5),
+        ],
+    )
+
+    with pytest.raises(ValueError, match="no está convocado"):
+        set_match_lineup(match, lineup)
+
+    assert match.home_lineup is None
+
+
+def test_reject_unconvoked_substitute(match):
+    match.home_squad.remove("p3")
+
+    lineup = Lineup(
+        team_id="home",
+        formation="4-3-3",
+        substitutes=["p3"],
+    )
+
+    with pytest.raises(ValueError, match="no está convocado"):
+        set_match_lineup(match, lineup)
+
+    assert match.home_lineup is None
 
 
 def test_reject_duplicate_starters(match):
