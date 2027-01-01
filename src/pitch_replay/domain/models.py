@@ -32,6 +32,12 @@ ReviewStatus = Literal[
     "rejected",
 ]
 
+MatchStatus = Literal[
+    "created",
+    "in_progress",
+    "completed",
+    "archived",
+]
 
 @dataclass
 class Player:
@@ -42,6 +48,13 @@ class Player:
     is_available: bool = True
 
     def __post_init__(self):
+        if self.status not in (
+    "created",
+    "in_progress",
+    "completed",
+    "archived",
+):
+    raise ValueError("El estado del partido no es válido.")
         if not self.id:
             raise ValueError("El jugador necesita un identificador.")
 
@@ -205,6 +218,7 @@ class Match:
     away_score: int = 0
 
     events: list[MatchEvent] = field(default_factory=list)
+    status: MatchStatus = "created"
 
     def __post_init__(self):
         if not self.id:
