@@ -604,9 +604,7 @@ def test_update_coach(tmp_path):
 
 
 def test_remove_coach(tmp_path):
-    library = TemplateLibrary(
-        tmp_path / "templates.json"
-    )
+    library = TemplateLibrary(tmp_path / "templates.json")
     library.add_team(
         Team(
             id="team-1",
