@@ -1,4 +1,5 @@
 
+
 import json
 
 import pytest
@@ -163,3 +164,47 @@ def test_preserve_player_availability(tmp_path, teams):
     loaded_teams, _ = load_template_library(path)
 
     assert loaded_teams[0].players[0].is_available is False
+
+
+def test_preserve_injured_and_suspended_status(tmp_path, teams):
+    teams[0].players[0].is_injured = True
+    teams[0].players[1].is_suspended = True
+
+    path = tmp_path / "plantillas.json"
+
+    save_template_library(path, teams, "team-001")
+
+    loaded_teams, _ = load_template_library(path)
+
+    assert loaded_teams[0].players[0].is_injured is True
+    assert loaded_teams[0].players[0].is_suspended is False
+    assert loaded_teams[0].players[1].is_injured is False
+    assert loaded_teams[0].players[1].is_suspended is True
+
+
+def test_old_template_without_injury_fields_loads_correctly(
+    tmp_path,
+    teams,
+):
+    path = tmp_path / "plantillas.json"
+
+    save_template_library(path, teams, "team-001")
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+
+    for team in data["teams"]:
+        for player in team["players"]:
+            player.pop("is_injured", None)
+            player.pop("is_suspended", None)
+
+    path.write_text(
+        json.dumps(data, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    loaded_teams, _ = load_template_library(path)
+
+    for team in loaded_teams:
+        for player in team.players:
+            assert player.is_injured is False
+            assert player.is_suspended is False
