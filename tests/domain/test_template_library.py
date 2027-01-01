@@ -265,3 +265,158 @@ def test_update_team_preserves_its_primary_status(tmp_path):
 
     assert library.get_primary_team().name == "Principal actualizado"
     assert [team.id for team in library.get_secondary_teams()] == ["team-2"]
+    
+def test_add_player_to_team(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(create_team("team-1", "Equipo"))
+
+    player = Player(
+        id="player-2",
+        name="Nuevo jugador",
+        shirt_number=7,
+        position="Delantero",
+    )
+
+    library.add_player("team-1", player)
+
+    saved = library.get_team("team-1")
+    assert len(saved.players) == 2
+    assert saved.players[1] == player
+
+
+def test_add_player_rejects_duplicate_id(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(create_team("team-1", "Equipo"))
+
+    duplicate = Player(
+        id="team-1-player-1",
+        name="Otro jugador",
+        shirt_number=7,
+    )
+
+    try:
+        library.add_player("team-1", duplicate)
+        assert False, "No debería aceptar un ID duplicado."
+    except ValueError:
+        pass
+
+
+def test_add_player_rejects_duplicate_shirt_number(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(create_team("team-1", "Equipo"))
+
+    duplicate = Player(
+        id="player-2",
+        name="Otro jugador",
+        shirt_number=10,
+    )
+
+    try:
+        library.add_player("team-1", duplicate)
+        assert False, "No debería aceptar un dorsal duplicado."
+    except ValueError:
+        pass
+
+
+def test_update_player_changes_data(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(create_team("team-1", "Equipo"))
+
+    updated = Player(
+        id="team-1-player-1",
+        name="Nombre actualizado",
+        shirt_number=8,
+        position="Centrocampista",
+        is_available=False,
+    )
+
+    library.update_player("team-1", updated)
+
+    saved = library.get_team("team-1").players[0]
+
+    assert saved.name == "Nombre actualizado"
+    assert saved.shirt_number == 8
+    assert saved.position == "Centrocampista"
+    assert saved.is_available is False
+
+
+def test_update_player_rejects_unknown_player(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(create_team("team-1", "Equipo"))
+
+    unknown = Player(
+        id="unknown",
+        name="Jugador desconocido",
+        shirt_number=8,
+    )
+
+    try:
+        library.update_player("team-1", unknown)
+        assert False, "No debería actualizar un jugador inexistente."
+    except ValueError:
+        pass
+
+
+def test_remove_player_from_team(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(create_team("team-1", "Equipo"))
+
+    removed = library.remove_player("team-1", "team-1-player-1")
+
+    assert removed.id == "team-1-player-1"
+    assert library.get_team("team-1").players == []
+
+
+def test_remove_unknown_player_is_rejected(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(create_team("team-1", "Equipo"))
+
+    try:
+        library.remove_player("team-1", "unknown")
+        assert False, "No debería eliminar un jugador inexistente."
+    except ValueError:
+        pass
+
+
+def test_player_changes_are_persisted(tmp_path):
+    path = tmp_path / "templates.json"
+    library = TemplateLibrary(path)
+    library.add_team(create_team("team-1", "Equipo"))
+
+    player = Player(
+        id="player-2",
+        name="Jugador añadido",
+        shirt_number=7,
+        position="Delantero",
+    )
+    library.add_player("team-1", player)
+
+    updated = Player(
+        id="player-2",
+        name="Jugador modificado",
+        shirt_number=9,
+        position="Extremo",
+        is_available=False,
+    )
+    library.update_player("team-1", updated)
+
+    reloaded = TemplateLibrary(path)
+    saved = reloaded.get_team("team-1").players
+
+    assert len(saved) == 2
+    assert saved[1].name == "Jugador modificado"
+    assert saved[1].shirt_number == 9
+    assert saved[1].is_available is False
+
+
+def test_player_removal_is_persisted(tmp_path):
+    path = tmp_path / "templates.json"
+    library = TemplateLibrary(path)
+    library.add_team(create_team("team-1", "Equipo"))
+
+    library.remove_player("team-1", "team-1-player-1")
+
+    reloaded = TemplateLibrary(path)
+
+    assert reloaded.get_team("team-1").players == []
+
