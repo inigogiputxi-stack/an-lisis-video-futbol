@@ -32,7 +32,6 @@ class PlayerStatistics:
     def pass_accuracy(self) -> float:
         if self.passes_attempted == 0:
             return 0.0
-
         return round(
             self.passes_completed / self.passes_attempted * 100,
             2,
@@ -46,7 +45,6 @@ class PlayerStatistics:
     def duel_success_rate(self) -> float:
         if self.duels_total == 0:
             return 0.0
-
         return round(
             self.duels_won / self.duels_total * 100,
             2,
@@ -65,13 +63,31 @@ class PlayerStatistics:
 def calculate_player_statistics(
     registry: ActionRegistry,
     player_id: str,
+    start_s: float | None = None,
+    end_s: float | None = None,
 ) -> PlayerStatistics:
+
+    if start_s is not None and start_s < 0:
+        raise ValueError("El inicio del periodo no puede ser negativo.")
+
+    if end_s is not None and end_s < 0:
+        raise ValueError("El final del periodo no puede ser negativo.")
+
+    if (
+        start_s is not None
+        and end_s is not None
+        and end_s <= start_s
+    ):
+        raise ValueError("El periodo indicado no es valido.")
+
     statistics = PlayerStatistics(player_id=player_id)
 
     actions = [
         action
         for action in registry.get_confirmed_actions()
         if action.player_id == player_id
+        and (start_s is None or action.video_time_s >= start_s)
+        and (end_s is None or action.video_time_s < end_s)
     ]
 
     for action in actions:
@@ -80,7 +96,6 @@ def calculate_player_statistics(
 
         if action_type in ("pass", "cross", "aerial_pass"):
             statistics.passes_attempted += 1
-
             if outcome == "successful":
                 statistics.passes_completed += 1
             elif outcome == "unsuccessful":
