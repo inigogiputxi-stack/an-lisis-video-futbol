@@ -1,0 +1,191 @@
+"""Modelos principales del dominio de PitchReplay IA."""
+
+from dataclasses import dataclass, field
+from typing import Literal
+
+
+EventType = Literal[
+    "goal",
+    "yellow_card",
+    "second_yellow",
+    "red_card",
+    "substitution",
+    "other",
+]
+
+GoalType = Literal[
+    "open_play",
+    "penalty",
+    "direct_free_kick",
+    "set_piece",
+    "own_goal",
+]
+
+EventSource = Literal["ai", "manual"]
+ReviewStatus = Literal[
+    "pending",
+    "confirmed",
+    "corrected",
+    "rejected",
+]
+
+
+@dataclass
+class Player:
+    """Jugador perteneciente a la plantilla de un equipo."""
+
+    id: str
+    name: str
+    shirt_number: int
+
+    position: str | None = None
+    is_available: bool = True
+
+    def __post_init__(self):
+        if not self.id:
+            raise ValueError("El jugador necesita un identificador.")
+
+        if not self.name.strip():
+            raise ValueError("El jugador necesita un nombre.")
+
+        if not 1 <= self.shirt_number <= 99:
+            raise ValueError("El dorsal debe estar entre 1 y 99.")
+
+
+@dataclass
+class Team:
+    """Equipo participante en un partido."""
+
+    id: str
+    name: str
+    players: list[Player] = field(default_factory=list)
+
+    coach: str | None = None
+    colour: str | None = None
+
+    def __post_init__(self):
+        if not self.id:
+            raise ValueError("El equipo necesita un identificador.")
+
+        if not self.name.strip():
+            raise ValueError("El equipo necesita un nombre.")
+
+        player_ids = [player.id for player in self.players]
+        if len(player_ids) != len(set(player_ids)):
+            raise ValueError("Hay jugadores con identificadores repetidos.")
+
+
+@dataclass
+class LineupPosition:
+    """Posición asignada a un jugador en el dibujo táctico."""
+
+    player_id: str
+    x: float
+    y: float
+
+    def __post_init__(self):
+        if not self.player_id:
+            raise ValueError("La posición necesita un jugador.")
+
+        if not 0 <= self.x <= 1 or not 0 <= self.y <= 1:
+            raise ValueError(
+                "Las coordenadas tácticas deben estar entre 0 y 1."
+            )
+
+
+@dataclass
+class Lineup:
+    """Alineación inicial de un equipo."""
+
+    team_id: str
+    formation: str
+    starters: list[LineupPosition] = field(default_factory=list)
+    substitutes: list[str] = field(default_factory=list)
+
+    def __post_init__(self):
+        if not self.team_id:
+            raise ValueError("La alineación necesita un equipo.")
+
+        if not self.formation.strip():
+            raise ValueError("La alineación necesita un sistema táctico.")
+
+        if len(self.starters) > 11:
+            raise ValueError("Una alineación no puede tener más de 11 titulares.")
+
+
+@dataclass
+class MatchEvent:
+    """Evento del partido, detectado por IA o introducido manualmente."""
+
+    id: str
+    event_type: EventType
+    team_id: str
+
+    video_time_s: float
+    official_minute: int
+
+    player_id: str | None = None
+    related_player_id: str | None = None
+    goal_type: GoalType | None = None
+
+    source: EventSource = "manual"
+    confidence: float | None = None
+    review_status: ReviewStatus = "confirmed"
+
+    notes: str | None = None
+
+    def __post_init__(self):
+        if not self.id:
+            raise ValueError("El evento necesita un identificador.")
+
+        if not self.team_id:
+            raise ValueError("El evento necesita un equipo.")
+
+        if self.video_time_s < 0:
+            raise ValueError("El tiempo del vídeo no puede ser negativo.")
+
+        if self.official_minute < 0:
+            raise ValueError("El minuto oficial no puede ser negativo.")
+
+        if self.confidence is not None:
+            if not 0 <= self.confidence <= 1:
+                raise ValueError("La confianza debe estar entre 0 y 1.")
+
+        if self.event_type == "goal" and self.goal_type is None:
+            raise ValueError("Un gol necesita indicar su tipo.")
+
+
+@dataclass
+class Match:
+    """Partido completo y sus datos principales."""
+
+    id: str
+    home_team: Team
+    away_team: Team
+
+    competition: str | None = None
+    matchday: str | None = None
+    date: str | None = None
+    kickoff_time: str | None = None
+    venue: str | None = None
+
+    referee: str | None = None
+    assistant_referees: list[str] = field(default_factory=list)
+
+    home_lineup: Lineup | None = None
+    away_lineup: Lineup | None = None
+
+    home_score: int = 0
+    away_score: int = 0
+
+    events: list[MatchEvent] = field(default_factory=list)
+
+    def __post_init__(self):
+        if not self.id:
+            raise ValueError("El partido necesita un identificador.")
+
+        if self.home_team.id == self.away_team.id:
+            raise ValueError("Los dos equipos deben ser diferentes.")
+
+        if self.home_score < 0 or self.away_score < 0:
+            raise ValueError("El resultado no puede ser negativo.")
