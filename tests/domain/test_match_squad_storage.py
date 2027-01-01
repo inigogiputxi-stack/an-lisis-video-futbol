@@ -89,3 +89,47 @@ def test_squads_are_independent_after_loading(tmp_path):
     recovered.home_squad.append("new-player")
 
     assert match.home_squad == ["h1", "h2"]
+
+
+def test_preserve_injured_and_suspended_status_in_match(tmp_path):
+    storage = MatchStorage(tmp_path)
+    match = create_match()
+
+    match.home_team.players[0].is_injured = True
+    match.home_team.players[1].is_suspended = True
+
+    storage.save_match(match)
+    recovered = storage.load_match("match-001")
+
+    assert recovered.home_team.players[0].is_injured is True
+    assert recovered.home_team.players[0].is_suspended is False
+    assert recovered.home_team.players[1].is_injured is False
+    assert recovered.home_team.players[1].is_suspended is True
+
+
+def test_old_match_without_injury_fields_loads_correctly(tmp_path):
+    storage = MatchStorage(tmp_path)
+    match = create_match()
+
+    data = {
+        "version": 1,
+        "match": storage._match_to_dict(match),
+    }
+
+    for team_key in ("home_team", "away_team"):
+        for player in data["match"][team_key]["players"]:
+            player.pop("is_injured", None)
+            player.pop("is_suspended", None)
+
+    path = tmp_path / "match-001.json"
+    path.write_text(
+        json.dumps(data, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    recovered = storage.load_match("match-001")
+
+    for team in (recovered.home_team, recovered.away_team):
+        for player in team.players:
+            assert player.is_injured is False
+            assert player.is_suspended is False
