@@ -113,6 +113,30 @@ def test_set_squad_rejects_unavailable_player(match):
         )
 
 
+@pytest.mark.parametrize(
+    ("status_field", "error_message"),
+    [
+        ("is_injured", "lesionado"),
+        ("is_suspended", "sancionado"),
+    ],
+)
+def test_set_squad_rejects_injured_or_suspended_player(
+    match,
+    status_field,
+    error_message,
+):
+    setattr(match.home_team.players[0], status_field, True)
+
+    with pytest.raises(ValueError, match=error_message):
+        set_match_squad(
+            match,
+            "home",
+            ["h1"],
+        )
+
+    assert match.home_squad == []
+
+
 def test_add_player_to_squad(match):
     set_match_squad(match, "home", ["h1"])
 
@@ -131,6 +155,27 @@ def test_add_player_rejects_existing_player(match):
 def test_add_player_rejects_unknown_player(match):
     with pytest.raises(ValueError, match="no pertenece"):
         add_player_to_squad(match, "home", "unknown")
+
+
+@pytest.mark.parametrize(
+    ("status_field", "error_message"),
+    [
+        ("is_injured", "lesionado"),
+        ("is_suspended", "sancionado"),
+    ],
+)
+def test_add_player_rejects_injured_or_suspended_player(
+    match,
+    status_field,
+    error_message,
+):
+    set_match_squad(match, "home", ["h1"])
+    setattr(match.home_team.players[1], status_field, True)
+
+    with pytest.raises(ValueError, match=error_message):
+        add_player_to_squad(match, "home", "h2")
+
+    assert match.home_squad == ["h1"]
 
 
 def test_remove_player_from_squad(match):
