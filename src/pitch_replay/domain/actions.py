@@ -1,3 +1,5 @@
+# Modelo de acciones individuales
+
 from dataclasses import dataclass
 from typing import Literal
 
@@ -25,6 +27,7 @@ ActionType = Literal[
     "dribble",
     "shot",
     "chance_created",
+    "ball_loss",
 ]
 
 ActionOutcome = Literal[
@@ -61,6 +64,7 @@ ACTION_CATEGORIES = {
     "dribble": "offensive",
     "shot": "offensive",
     "chance_created": "offensive",
+    "ball_loss": "offensive",
 }
 
 
