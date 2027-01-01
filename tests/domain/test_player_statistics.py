@@ -46,6 +46,7 @@ def add_action(
     action_type,
     outcome="neutral",
     review_status="confirmed",
+    video_time_s=10.0,
 ):
     registry.add_action(
         PlayerAction(
@@ -54,8 +55,8 @@ def add_action(
             team_id="home",
             player_id="p1",
             action_type=action_type,
-            video_time_s=10.0,
-            official_minute=1,
+            video_time_s=video_time_s,
+            official_minute=int(video_time_s // 60),
             outcome=outcome,
             review_status=review_status,
         )
@@ -166,3 +167,60 @@ def test_empty_statistics(match_and_registry):
     assert stats.duels_total == 0
     assert stats.duel_success_rate == 0.0
     assert stats.ball_losses == 0
+
+
+def test_statistics_filter_by_period(match_and_registry):
+    _, registry = match_and_registry
+
+    add_action(
+        registry, "a1", "pass", "successful", video_time_s=100
+    )
+    add_action(
+        registry, "a2", "pass", "unsuccessful", video_time_s=500
+    )
+    add_action(
+        registry, "a3", "interception", video_time_s=1000
+    )
+
+    stats = calculate_player_statistics(
+        registry,
+        "p1",
+        start_s=0,
+        end_s=900,
+    )
+
+    assert stats.passes_attempted == 2
+    assert stats.passes_completed == 1
+    assert stats.passes_failed == 1
+    assert stats.interceptions == 0
+
+
+def test_period_boundaries_do_not_overlap(match_and_registry):
+    _, registry = match_and_registry
+
+    add_action(
+        registry, "a1", "pass", "successful", video_time_s=899
+    )
+    add_action(
+        registry, "a2", "pass", "successful", video_time_s=900
+    )
+
+    first_period = calculate_player_statistics(
+        registry, "p1", start_s=0, end_s=900
+    )
+
+    second_period = calculate_player_statistics(
+        registry, "p1", start_s=900, end_s=1800
+    )
+
+    assert first_period.passes_attempted == 1
+    assert second_period.passes_attempted == 1
+
+
+def test_invalid_period_raises_error(match_and_registry):
+    _, registry = match_and_registry
+
+    with pytest.raises(ValueError):
+        calculate_player_statistics(
+            registry, "p1", start_s=900, end_s=900
+        )
