@@ -26,7 +26,7 @@ def _validate_lineup(match: Match, lineup: Lineup) -> None:
     """Valida que la alineación corresponda a la plantilla."""
 
     team = _get_team(match, lineup.team_id)
-    roster_ids = {player.id for player in team.players}
+    roster = {player.id: player for player in team.players}
 
     starter_ids = [
         position.player_id for position in lineup.starters
@@ -39,16 +39,58 @@ def _validate_lineup(match: Match, lineup: Lineup) -> None:
     if len(substitute_ids) != len(set(substitute_ids)):
         raise ValueError("Hay suplentes repetidos en la alineación.")
 
-    if any(player_id not in roster_ids for player_id in starter_ids):
+    if any(player_id not in roster for player_id in starter_ids):
         raise ValueError("Un titular no pertenece a la plantilla.")
 
-    if any(player_id not in roster_ids for player_id in substitute_ids):
+    if any(player_id not in roster for player_id in substitute_ids):
         raise ValueError("Un suplente no pertenece a la plantilla.")
 
     if set(starter_ids) & set(substitute_ids):
         raise ValueError(
             "Un jugador no puede ser titular y suplente a la vez."
         )
+
+    for player_id in starter_ids:
+        player = roster[player_id]
+
+        if not player.is_available:
+            raise ValueError(
+                "No se puede seleccionar como titular a un jugador "
+                "no disponible."
+            )
+
+        if player.is_injured:
+            raise ValueError(
+                "No se puede seleccionar como titular a un jugador "
+                "lesionado."
+            )
+
+        if player.is_suspended:
+            raise ValueError(
+                "No se puede seleccionar como titular a un jugador "
+                "sancionado."
+            )
+
+    for player_id in substitute_ids:
+        player = roster[player_id]
+
+        if not player.is_available:
+            raise ValueError(
+                "No se puede seleccionar como suplente a un jugador "
+                "no disponible."
+            )
+
+        if player.is_injured:
+            raise ValueError(
+                "No se puede seleccionar como suplente a un jugador "
+                "lesionado."
+            )
+
+        if player.is_suspended:
+            raise ValueError(
+                "No se puede seleccionar como suplente a un jugador "
+                "sancionado."
+            )
 
 
 def set_match_lineup(match: Match, lineup: Lineup) -> Lineup:
