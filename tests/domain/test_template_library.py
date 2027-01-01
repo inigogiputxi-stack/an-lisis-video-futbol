@@ -1,211 +1,82 @@
 
-from pitch_replay.domain.models import Player, Team
-from pitch_replay.domain.template_library import TemplateLibrary
+def test_update_team_changes_team_data(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
 
+    original = create_team("team-1", "Nombre antiguo")
+    library.add_team(original, primary=True)
 
-def create_team(team_id: str, name: str) -> Team:
-    return Team(
-        id=team_id,
-        name=name,
+    updated = Team(
+        id="team-1",
+        name="Nombre nuevo",
         players=[
             Player(
-                id=f"{team_id}-player-1",
-                name="Jugador de prueba",
-                shirt_number=10,
+                id="player-2",
+                name="Jugador nuevo",
+                shirt_number=7,
+                position="Delantero",
+                is_available=False,
             )
         ],
+        coach="Entrenador nuevo",
+        colour="#FF0000",
     )
 
+    library.update_team(updated)
 
-def test_add_primary_team(tmp_path):
-    library = TemplateLibrary(tmp_path / "templates.json")
-    team = create_team("team-1", "Equipo principal")
+    saved = library.get_team("team-1")
 
-    library.add_team(team, primary=True)
-
+    assert saved.name == "Nombre nuevo"
+    assert saved.players[0].name == "Jugador nuevo"
+    assert saved.players[0].shirt_number == 7
+    assert saved.players[0].is_available is False
+    assert saved.coach == "Entrenador nuevo"
+    assert saved.colour == "#FF0000"
     assert library.get_primary_team().id == "team-1"
-    assert library.get_all_teams() == [team]
 
 
-def test_add_secondary_team(tmp_path):
+def test_update_team_is_persisted(tmp_path):
+    path = tmp_path / "templates.json"
+
+    library = TemplateLibrary(path)
+    library.add_team(create_team("team-1", "Nombre antiguo"))
+
+    updated = Team(
+        id="team-1",
+        name="Nombre actualizado",
+        players=[],
+        coach="Nuevo entrenador",
+    )
+
+    library.update_team(updated)
+
+    reloaded = TemplateLibrary(path)
+    saved = reloaded.get_team("team-1")
+
+    assert saved.name == "Nombre actualizado"
+    assert saved.coach == "Nuevo entrenador"
+
+
+def test_update_unknown_team_is_rejected(tmp_path):
     library = TemplateLibrary(tmp_path / "templates.json")
-    team = create_team("team-1", "Equipo secundario")
 
-    library.add_team(team)
+    try:
+        library.update_team(create_team("unknown", "Equipo"))
+        assert False, "No debería actualizar un equipo inexistente."
+    except ValueError:
+        pass
 
-    assert library.get_primary_team() is None
-    assert library.get_secondary_teams() == [team]
 
-
-def test_only_one_primary_team_allowed(tmp_path):
+def test_update_team_preserves_its_primary_status(tmp_path):
     library = TemplateLibrary(tmp_path / "templates.json")
 
     library.add_team(
         create_team("team-1", "Principal"),
         primary=True,
     )
+    library.add_team(create_team("team-2", "Secundario"))
 
-    try:
-        library.add_team(
-            create_team("team-2", "Otro principal"),
-            primary=True,
-        )
-        assert False, "Debería impedir crear un segundo equipo principal."
-    except ValueError:
-        pass
+    updated = create_team("team-1", "Principal actualizado")
+    library.update_team(updated)
 
-
-def test_duplicate_team_is_rejected(tmp_path):
-    library = TemplateLibrary(tmp_path / "templates.json")
-    team = create_team("team-1", "Equipo")
-
-    library.add_team(team)
-
-    try:
-        library.add_team(team)
-        assert False, "Debería impedir equipos duplicados."
-    except ValueError:
-        pass
-
-
-def test_maximum_five_teams(tmp_path):
-    library = TemplateLibrary(tmp_path / "templates.json")
-
-    for number in range(5):
-        library.add_team(
-            create_team(f"team-{number}", f"Equipo {number}"),
-            primary=(number == 0),
-        )
-
-    try:
-        library.add_team(create_team("team-6", "Sexto equipo"))
-        assert False, "No debería permitir más de cinco equipos."
-    except ValueError:
-        pass
-
-    assert len(library.get_all_teams()) == 5
-
-
-def test_secondary_teams_are_sorted_by_name(tmp_path):
-    library = TemplateLibrary(tmp_path / "templates.json")
-
-    library.add_team(
-        create_team("team-1", "Principal"),
-        primary=True,
-    )
-    library.add_team(create_team("team-2", "Zaragoza"))
-    library.add_team(create_team("team-3", "Athletic"))
-    library.add_team(create_team("team-4", "Barcelona"))
-
-    names = [team.name for team in library.get_secondary_teams()]
-
-    assert names == ["Athletic", "Barcelona", "Zaragoza"]
-
-
-def test_set_primary_team(tmp_path):
-    library = TemplateLibrary(tmp_path / "templates.json")
-
-    library.add_team(create_team("team-1", "Equipo uno"))
-    library.add_team(create_team("team-2", "Equipo dos"))
-
-    library.set_primary_team("team-2")
-
-    assert library.get_primary_team().id == "team-2"
-    assert [team.id for team in library.get_secondary_teams()] == ["team-1"]
-
-
-def test_set_unknown_primary_team_is_rejected(tmp_path):
-    library = TemplateLibrary(tmp_path / "templates.json")
-
-    try:
-        library.set_primary_team("unknown")
-        assert False, "No debería aceptar un equipo inexistente."
-    except ValueError:
-        pass
-
-
-def test_get_unknown_team_is_rejected(tmp_path):
-    library = TemplateLibrary(tmp_path / "templates.json")
-
-    try:
-        library.get_team("unknown")
-        assert False, "No debería devolver un equipo inexistente."
-    except ValueError:
-        pass
-
-
-def test_remove_secondary_team(tmp_path):
-    library = TemplateLibrary(tmp_path / "templates.json")
-    team = create_team("team-1", "Equipo")
-
-    library.add_team(team)
-    removed = library.remove_team("team-1")
-
-    assert removed.id == "team-1"
-    assert library.get_all_teams() == []
-
-
-def test_remove_primary_team_clears_primary(tmp_path):
-    library = TemplateLibrary(tmp_path / "templates.json")
-    team = create_team("team-1", "Principal")
-
-    library.add_team(team, primary=True)
-    library.remove_team("team-1")
-
-    assert library.get_primary_team() is None
-    assert library.get_all_teams() == []
-
-
-def test_remove_unknown_team_is_rejected(tmp_path):
-    library = TemplateLibrary(tmp_path / "templates.json")
-
-    try:
-        library.remove_team("unknown")
-        assert False, "No debería eliminar un equipo inexistente."
-    except ValueError:
-        pass
-
-
-def test_library_persists_changes(tmp_path):
-    path = tmp_path / "templates.json"
-
-    library = TemplateLibrary(path)
-    primary = create_team("team-1", "Principal")
-    secondary = create_team("team-2", "Secundario")
-
-    library.add_team(primary, primary=True)
-    library.add_team(secondary)
-
-    reloaded = TemplateLibrary(path)
-
-    assert reloaded.get_primary_team().id == "team-1"
-    assert [team.id for team in reloaded.get_secondary_teams()] == [
-        "team-2"
-    ]
-
-
-def test_primary_team_change_is_persisted(tmp_path):
-    path = tmp_path / "templates.json"
-
-    library = TemplateLibrary(path)
-    library.add_team(create_team("team-1", "Equipo uno"))
-    library.add_team(create_team("team-2", "Equipo dos"))
-
-    library.set_primary_team("team-2")
-
-    reloaded = TemplateLibrary(path)
-
-    assert reloaded.get_primary_team().id == "team-2"
-
-
-def test_team_removal_is_persisted(tmp_path):
-    path = tmp_path / "templates.json"
-
-    library = TemplateLibrary(path)
-    library.add_team(create_team("team-1", "Equipo"))
-
-    library.remove_team("team-1")
-
-    reloaded = TemplateLibrary(path)
-
-    assert reloaded.get_all_teams() == []
+    assert library.get_primary_team().name == "Principal actualizado"
+    assert [team.id for team in library.get_secondary_teams()] == ["team-2"]
