@@ -92,7 +92,7 @@ class TemplateLibrary:
         except Exception:
             self._teams[team.id] = previous_team
             raise
-
+   
     # GESTIÓN DE JUGADORES
 
     def add_player(self, team_id: str, player: Player) -> None:
@@ -225,6 +225,21 @@ class TemplateLibrary:
 
         return member_to_remove
 
+     # GESTIÓN DEL ENTRENADOR PRINCIPAL
+
+    def set_coach(self, team_id: str, coach: str | None) -> None:
+        team = self.get_team(team_id)
+
+        if coach is not None:
+            coach = coach.strip() or None
+
+        updated_team = replace(
+            team,
+            coach=coach,
+        )
+
+        self.update_team(updated_team)
+        
     # GESTIÓN DE EQUIPOS
 
     def set_primary_team(self, team_id: str) -> None:
