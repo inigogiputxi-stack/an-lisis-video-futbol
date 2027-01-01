@@ -1,4 +1,4 @@
-“”“Cálculo del tiempo de participación de los jugadores.”””
+# Calculo del tiempo de participacion de los jugadores
 
 from dataclasses import dataclass
 
