@@ -47,9 +47,21 @@ def _validate_squad(match: Match, team_id: str, player_ids: list[str]):
                 "Un jugador convocado no pertenece a la plantilla."
             )
 
-        if not roster[player_id].is_available:
+        player = roster[player_id]
+
+        if not player.is_available:
             raise ValueError(
                 "No se puede convocar a un jugador no disponible."
+            )
+
+        if player.is_injured:
+            raise ValueError(
+                "No se puede convocar a un jugador lesionado."
+            )
+
+        if player.is_suspended:
+            raise ValueError(
+                "No se puede convocar a un jugador sancionado."
             )
 
 
@@ -101,7 +113,7 @@ def add_player_to_squad(
 
     ensure_match_editable(match)
 
-    team, current_squad = _get_team_and_squad(match, team_id)
+    _, current_squad = _get_team_and_squad(match, team_id)
 
     if player_id in current_squad:
         raise ValueError("El jugador ya está convocado.")
