@@ -1,7 +1,9 @@
 
+
 """Gestión de eventos del acta de un partido."""
 
 from pitch_replay.domain.match_lifecycle import ensure_match_editable
+from pitch_replay.domain.match_score import recalculate_match_score
 from pitch_replay.domain.models import Match, MatchEvent
 
 
@@ -60,7 +62,7 @@ def _validate_event(match: Match, event: MatchEvent) -> None:
 
 
 def add_match_event(match: Match, event: MatchEvent) -> MatchEvent:
-    """Añade un evento nuevo al partido."""
+    """Añade un evento y actualiza el marcador si corresponde."""
 
     ensure_match_editable(match)
     _validate_event(match, event)
@@ -69,6 +71,7 @@ def add_match_event(match: Match, event: MatchEvent) -> MatchEvent:
         raise ValueError("Ya existe un evento con ese identificador.")
 
     match.events.append(event)
+    recalculate_match_score(match)
 
     return event
 
@@ -78,7 +81,7 @@ def update_match_event(
     event_id: str,
     updated_event: MatchEvent,
 ) -> MatchEvent:
-    """Sustituye un evento existente por su versión corregida."""
+    """Corrige un evento y vuelve a calcular el marcador."""
 
     ensure_match_editable(match)
 
@@ -92,19 +95,22 @@ def update_match_event(
     for index, event in enumerate(match.events):
         if event.id == event_id:
             match.events[index] = updated_event
+            recalculate_match_score(match)
             return updated_event
 
     raise ValueError("No se ha encontrado el evento indicado.")
 
 
 def remove_match_event(match: Match, event_id: str) -> MatchEvent:
-    """Elimina un evento del partido."""
+    """Elimina un evento y actualiza el marcador."""
 
     ensure_match_editable(match)
 
     for index, event in enumerate(match.events):
         if event.id == event_id:
-            return match.events.pop(index)
+            removed_event = match.events.pop(index)
+            recalculate_match_score(match)
+            return removed_event
 
     raise ValueError("No se ha encontrado el evento indicado.")
 
