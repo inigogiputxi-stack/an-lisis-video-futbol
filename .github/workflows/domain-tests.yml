@@ -26,6 +26,6 @@ jobs:
           python -m pip install --upgrade pip
           pip install pytest
 
-      - name: Ejecutar pruebas del dominio
+      - name: Ejecutar todas las pruebas del dominio
         run: |
-          PYTHONPATH=src python -m pytest tests/domain/test_models.py -v
+          PYTHONPATH=src python -m pytest tests/domain/ -v
