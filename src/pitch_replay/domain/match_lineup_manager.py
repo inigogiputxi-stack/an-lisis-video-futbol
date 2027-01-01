@@ -22,11 +22,24 @@ def _get_team(match: Match, team_id: str):
     raise ValueError("El equipo no participa en este partido.")
 
 
+def _get_squad_ids(match: Match, team_id: str) -> set[str]:
+    """Devuelve los identificadores de los jugadores convocados."""
+
+    if team_id == match.home_team.id:
+        return set(match.home_squad)
+
+    if team_id == match.away_team.id:
+        return set(match.away_squad)
+
+    raise ValueError("El equipo no participa en este partido.")
+
+
 def _validate_lineup(match: Match, lineup: Lineup) -> None:
-    """Valida que la alineación corresponda a la plantilla."""
+    """Valida que la alineación corresponda a plantilla y convocatoria."""
 
     team = _get_team(match, lineup.team_id)
     roster = {player.id: player for player in team.players}
+    squad_ids = _get_squad_ids(match, lineup.team_id)
 
     starter_ids = [
         position.player_id for position in lineup.starters
@@ -49,6 +62,20 @@ def _validate_lineup(match: Match, lineup: Lineup) -> None:
         raise ValueError(
             "Un jugador no puede ser titular y suplente a la vez."
         )
+
+    for player_id in starter_ids:
+        if player_id not in squad_ids:
+            raise ValueError(
+                "No se puede seleccionar como titular a un jugador "
+                "que no está convocado."
+            )
+
+    for player_id in substitute_ids:
+        if player_id not in squad_ids:
+            raise ValueError(
+                "No se puede seleccionar como suplente a un jugador "
+                "que no está convocado."
+            )
 
     for player_id in starter_ids:
         player = roster[player_id]
