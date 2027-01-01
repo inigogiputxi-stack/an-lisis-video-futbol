@@ -1,4 +1,4 @@
-"""Modelos principales del dominio de PitchReplay IA."""
+# Modelos principales del dominio de PitchReplay IA
 
 from dataclasses import dataclass, field
 from typing import Literal
@@ -22,6 +22,7 @@ GoalType = Literal[
 ]
 
 EventSource = Literal["ai", "manual"]
+
 ReviewStatus = Literal[
     "pending",
     "confirmed",
@@ -32,12 +33,9 @@ ReviewStatus = Literal[
 
 @dataclass
 class Player:
-    """Jugador perteneciente a la plantilla de un equipo."""
-
     id: str
     name: str
     shirt_number: int
-
     position: str | None = None
     is_available: bool = True
 
@@ -53,15 +51,31 @@ class Player:
 
 
 @dataclass
-class Team:
-    """Equipo participante en un partido."""
+class StaffMember:
+    id: str
+    name: str
+    role: str
 
+    def __post_init__(self):
+        if not self.id:
+            raise ValueError("El miembro del cuerpo tecnico necesita ID.")
+
+        if not self.name.strip():
+            raise ValueError("El miembro del cuerpo tecnico necesita nombre.")
+
+        if not self.role.strip():
+            raise ValueError("El miembro del cuerpo tecnico necesita cargo.")
+
+
+@dataclass
+class Team:
     id: str
     name: str
     players: list[Player] = field(default_factory=list)
 
     coach: str | None = None
     colour: str | None = None
+    staff: list[StaffMember] = field(default_factory=list)
 
     def __post_init__(self):
         if not self.id:
@@ -71,32 +85,36 @@ class Team:
             raise ValueError("El equipo necesita un nombre.")
 
         player_ids = [player.id for player in self.players]
+
         if len(player_ids) != len(set(player_ids)):
             raise ValueError("Hay jugadores con identificadores repetidos.")
+
+        staff_ids = [member.id for member in self.staff]
+
+        if len(staff_ids) != len(set(staff_ids)):
+            raise ValueError(
+                "Hay miembros del cuerpo tecnico con ID repetido."
+            )
 
 
 @dataclass
 class LineupPosition:
-    """Posición asignada a un jugador en el dibujo táctico."""
-
     player_id: str
     x: float
     y: float
 
     def __post_init__(self):
         if not self.player_id:
-            raise ValueError("La posición necesita un jugador.")
+            raise ValueError("La posicion necesita un jugador.")
 
         if not 0 <= self.x <= 1 or not 0 <= self.y <= 1:
             raise ValueError(
-                "Las coordenadas tácticas deben estar entre 0 y 1."
+                "Las coordenadas tacticas deben estar entre 0 y 1."
             )
 
 
 @dataclass
 class Lineup:
-    """Alineación inicial de un equipo."""
-
     team_id: str
     formation: str
     starters: list[LineupPosition] = field(default_factory=list)
@@ -104,23 +122,22 @@ class Lineup:
 
     def __post_init__(self):
         if not self.team_id:
-            raise ValueError("La alineación necesita un equipo.")
+            raise ValueError("La alineacion necesita un equipo.")
 
         if not self.formation.strip():
-            raise ValueError("La alineación necesita un sistema táctico.")
+            raise ValueError("La alineacion necesita un sistema tactico.")
 
         if len(self.starters) > 11:
-            raise ValueError("Una alineación no puede tener más de 11 titulares.")
+            raise ValueError(
+                "Una alineacion no puede tener mas de 11 titulares."
+            )
 
 
 @dataclass
 class MatchEvent:
-    """Evento del partido, detectado por IA o introducido manualmente."""
-
     id: str
     event_type: EventType
     team_id: str
-
     video_time_s: float
     official_minute: int
 
@@ -142,14 +159,16 @@ class MatchEvent:
             raise ValueError("El evento necesita un equipo.")
 
         if self.video_time_s < 0:
-            raise ValueError("El tiempo del vídeo no puede ser negativo.")
+            raise ValueError("El tiempo del video no puede ser negativo.")
 
         if self.official_minute < 0:
             raise ValueError("El minuto oficial no puede ser negativo.")
 
         if self.confidence is not None:
             if not 0 <= self.confidence <= 1:
-                raise ValueError("La confianza debe estar entre 0 y 1.")
+                raise ValueError(
+                    "La confianza debe estar entre 0 y 1."
+                )
 
         if self.event_type == "goal" and self.goal_type is None:
             raise ValueError("Un gol necesita indicar su tipo.")
@@ -157,8 +176,6 @@ class MatchEvent:
 
 @dataclass
 class Match:
-    """Partido completo y sus datos principales."""
-
     id: str
     home_team: Team
     away_team: Team
