@@ -32,6 +32,20 @@ def create_teams():
     return home, away
 
 
+def create_lineup(team_id):
+    return Lineup(
+        team_id=team_id,
+        formation="4-3-3",
+        starters=[
+            LineupPosition(
+                player_id="p1",
+                x=0.5,
+                y=0.5,
+            )
+        ],
+    )
+
+
 def test_player_creation():
     player = Player(
         id="p1",
@@ -133,6 +147,104 @@ def test_match_rejects_same_team_twice():
             home_team=home,
             away_team=home,
         )
+
+
+def test_match_accepts_lineups_for_correct_teams():
+    home, away = create_teams()
+
+    match = Match(
+        id="match-001",
+        home_team=home,
+        away_team=away,
+        home_lineup=create_lineup("home"),
+        away_lineup=create_lineup("away"),
+    )
+
+    assert match.home_lineup.team_id == "home"
+    assert match.away_lineup.team_id == "away"
+
+
+def test_match_rejects_wrong_home_lineup():
+    home, away = create_teams()
+
+    with pytest.raises(
+        ValueError,
+        match="alineacion local debe pertenecer",
+    ):
+        Match(
+            id="match-001",
+            home_team=home,
+            away_team=away,
+            home_lineup=create_lineup("away"),
+        )
+
+
+def test_match_rejects_wrong_away_lineup():
+    home, away = create_teams()
+
+    with pytest.raises(
+        ValueError,
+        match="alineacion visitante debe pertenecer",
+    ):
+        Match(
+            id="match-001",
+            home_team=home,
+            away_team=away,
+            away_lineup=create_lineup("home"),
+        )
+
+
+def test_match_rejects_event_from_non_participating_team():
+    home, away = create_teams()
+
+    event = MatchEvent(
+        id="event-001",
+        event_type="yellow_card",
+        team_id="other-team",
+        video_time_s=120.0,
+        official_minute=2,
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="equipo que no participa",
+    ):
+        Match(
+            id="match-001",
+            home_team=home,
+            away_team=away,
+            events=[event],
+        )
+
+
+def test_match_accepts_events_from_participating_teams():
+    home, away = create_teams()
+
+    events = [
+        MatchEvent(
+            id="event-001",
+            event_type="yellow_card",
+            team_id="home",
+            video_time_s=120.0,
+            official_minute=2,
+        ),
+        MatchEvent(
+            id="event-002",
+            event_type="red_card",
+            team_id="away",
+            video_time_s=1800.0,
+            official_minute=30,
+        ),
+    ]
+
+    match = Match(
+        id="match-001",
+        home_team=home,
+        away_team=away,
+        events=events,
+    )
+
+    assert len(match.events) == 2
 
 
 def test_goal_requires_goal_type():
