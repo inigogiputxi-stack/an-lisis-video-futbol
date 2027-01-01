@@ -1,4 +1,5 @@
 
+
 # Modelos principales del dominio de PitchReplay IA
 
 from dataclasses import dataclass, field
@@ -46,6 +47,8 @@ class Player:
     shirt_number: int
     position: str | None = None
     is_available: bool = True
+    is_injured: bool = False
+    is_suspended: bool = False
 
     def __post_init__(self):
         if not self.id:
@@ -193,10 +196,9 @@ class Match:
     id: str
     home_team: Team
     away_team: Team
-    
+
     home_squad: list[str] = field(default_factory=list)
     away_squad: list[str] = field(default_factory=list)
-
 
     competition: str | None = None
     matchday: str | None = None
@@ -234,21 +236,19 @@ class Match:
         if self.home_score < 0 or self.away_score < 0:
             raise ValueError("El resultado no puede ser negativo.")
 
-        # Comprobar que la alineación local pertenece al equipo local.
         if self.home_lineup is not None:
             if self.home_lineup.team_id != self.home_team.id:
                 raise ValueError(
                     "La alineacion local debe pertenecer al equipo local."
                 )
 
-        # Comprobar que la alineación visitante pertenece al equipo visitante.
         if self.away_lineup is not None:
             if self.away_lineup.team_id != self.away_team.id:
                 raise ValueError(
-                    "La alineacion visitante debe pertenecer al equipo visitante."
+                    "La alineacion visitante debe pertenecer "
+                    "al equipo visitante."
                 )
 
-        # Comprobar que todos los eventos pertenecen a uno de los dos equipos.
         participating_team_ids = {
             self.home_team.id,
             self.away_team.id,
