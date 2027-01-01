@@ -269,6 +269,8 @@ class MatchStorage:
             "assistant_referees": list(match.assistant_referees),
             "home_lineup": cls._lineup_to_dict(match.home_lineup),
             "away_lineup": cls._lineup_to_dict(match.away_lineup),
+            "home_squad": list(match.home_squad),
+            "away_squad": list(match.away_squad),
             "home_score": match.home_score,
             "away_score": match.away_score,
             "events": [
@@ -299,6 +301,8 @@ class MatchStorage:
             away_lineup=cls._lineup_from_dict(
                 data.get("away_lineup")
             ),
+            home_squad=list(data.get("home_squad", [])),
+            away_squad=list(data.get("away_squad", [])),
             home_score=data.get("home_score", 0),
             away_score=data.get("away_score", 0),
             events=[
