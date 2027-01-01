@@ -1,0 +1,115 @@
+
+# Biblioteca permanente de equipos de PitchReplay IA
+
+from pathlib import Path
+
+from pitch_replay.domain.models import Team
+from pitch_replay.domain.template_storage import (
+    load_template_library,
+    save_template_library,
+)
+
+
+class TemplateLibrary:
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        teams, primary_team_id = load_template_library(self.path)
+
+        self._teams: dict[str, Team] = {
+            team.id: team for team in teams
+        }
+        self._primary_team_id = primary_team_id
+
+        self._validate_library()
+
+    def _validate_library(self) -> None:
+        if len(self._teams) > 5:
+            raise ValueError("La biblioteca admite un máximo de cinco equipos.")
+
+        secondary_count = len(self._teams)
+
+        if self._primary_team_id is not None:
+            secondary_count -= 1
+
+        if secondary_count > 4:
+            raise ValueError("Solo se permiten cuatro equipos secundarios.")
+
+    def _save(self) -> None:
+        save_template_library(
+            self.path,
+            list(self._teams.values()),
+            self._primary_team_id,
+        )
+
+    def add_team(self, team: Team, primary: bool = False) -> None:
+        if team.id in self._teams:
+            raise ValueError("Ese equipo ya existe en la biblioteca.")
+
+        if len(self._teams) >= 5:
+            raise ValueError("La biblioteca ya tiene cinco equipos.")
+
+        if primary and self._primary_team_id is not None:
+            raise ValueError("Ya existe un equipo principal.")
+
+        if not primary:
+            secondary_count = len(self._teams)
+
+            if self._primary_team_id is not None:
+                secondary_count -= 1
+
+            if secondary_count >= 4:
+                raise ValueError("Ya existen cuatro equipos secundarios.")
+
+        self._teams[team.id] = team
+
+        if primary:
+            self._primary_team_id = team.id
+
+        self._save()
+
+    def set_primary_team(self, team_id: str) -> None:
+        if team_id not in self._teams:
+            raise ValueError("El equipo no existe en la biblioteca.")
+
+        self._primary_team_id = team_id
+        self._save()
+
+    def get_primary_team(self) -> Team | None:
+        if self._primary_team_id is None:
+            return None
+
+        return self._teams[self._primary_team_id]
+
+    def get_secondary_teams(self) -> list[Team]:
+        return sorted(
+            [
+                team
+                for team in self._teams.values()
+                if team.id != self._primary_team_id
+            ],
+            key=lambda team: team.name.casefold(),
+        )
+
+    def get_all_teams(self) -> list[Team]:
+        return sorted(
+            self._teams.values(),
+            key=lambda team: team.name.casefold(),
+        )
+
+    def get_team(self, team_id: str) -> Team:
+        if team_id not in self._teams:
+            raise ValueError("El equipo no existe en la biblioteca.")
+
+        return self._teams[team_id]
+
+    def remove_team(self, team_id: str) -> Team:
+        if team_id not in self._teams:
+            raise ValueError("El equipo no existe en la biblioteca.")
+
+        removed = self._teams.pop(team_id)
+
+        if self._primary_team_id == team_id:
+            self._primary_team_id = None
+
+        self._save()
+        return removed
