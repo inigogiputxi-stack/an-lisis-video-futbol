@@ -1,11 +1,10 @@
 
-
 # Biblioteca permanente de equipos de PitchReplay IA
 
 from dataclasses import replace
 from pathlib import Path
 
-from pitch_replay.domain.models import Player, Team
+from pitch_replay.domain.models import Player, StaffMember, Team
 from pitch_replay.domain.template_storage import (
     load_template_library,
     save_template_library,
@@ -94,6 +93,8 @@ class TemplateLibrary:
             self._teams[team.id] = previous_team
             raise
 
+    # GESTIÓN DE JUGADORES
+
     def add_player(self, team_id: str, player: Player) -> None:
         team = self.get_team(team_id)
 
@@ -137,20 +138,94 @@ class TemplateLibrary:
         if player_to_remove is None:
             raise ValueError("El jugador no existe en ese equipo.")
 
-        updated_players = [
-            player
-            for player in team.players
-            if player.id != player_id
-        ]
-
         updated_team = replace(
             team,
-            players=updated_players,
+            players=[
+                player
+                for player in team.players
+                if player.id != player_id
+            ],
         )
 
         self.update_team(updated_team)
 
         return player_to_remove
+
+    # GESTIÓN DEL CUERPO TÉCNICO
+
+    def add_staff_member(
+        self,
+        team_id: str,
+        member: StaffMember,
+    ) -> None:
+        team = self.get_team(team_id)
+
+        updated_team = replace(
+            team,
+            staff=[*team.staff, member],
+        )
+
+        self.update_team(updated_team)
+
+    def update_staff_member(
+        self,
+        team_id: str,
+        member: StaffMember,
+    ) -> None:
+        team = self.get_team(team_id)
+
+        if not any(existing.id == member.id for existing in team.staff):
+            raise ValueError(
+                "El miembro del cuerpo técnico no existe en ese equipo."
+            )
+
+        updated_staff = [
+            member if existing.id == member.id else existing
+            for existing in team.staff
+        ]
+
+        updated_team = replace(
+            team,
+            staff=updated_staff,
+        )
+
+        self.update_team(updated_team)
+
+    def remove_staff_member(
+        self,
+        team_id: str,
+        staff_id: str,
+    ) -> StaffMember:
+        team = self.get_team(team_id)
+
+        member_to_remove = next(
+            (
+                member
+                for member in team.staff
+                if member.id == staff_id
+            ),
+            None,
+        )
+
+        if member_to_remove is None:
+            raise ValueError(
+                "El miembro del cuerpo técnico no existe en ese equipo."
+            )
+
+        updated_team = replace(
+            team,
+            staff=[
+                member
+                for member in team.staff
+                if member.id != staff_id
+            ],
+        )
+
+        self.update_team(updated_team)
+
+        return member_to_remove
+
+    # GESTIÓN DE EQUIPOS
 
     def set_primary_team(self, team_id: str) -> None:
         if team_id not in self._teams:
