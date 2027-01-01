@@ -419,4 +419,163 @@ def test_player_removal_is_persisted(tmp_path):
     reloaded = TemplateLibrary(path)
 
     assert reloaded.get_team("team-1").players == []
+from pitch_replay.domain.models import StaffMember
 
+
+def test_add_staff_member(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(create_team("team-1", "Equipo"))
+
+    member = StaffMember(
+        id="staff-1",
+        name="Preparador físico",
+        role="Preparador físico",
+    )
+
+    library.add_staff_member("team-1", member)
+
+    assert library.get_team("team-1").staff == [member]
+
+
+def test_add_staff_member_rejects_duplicate_id(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(
+        Team(
+            id="team-1",
+            name="Equipo",
+            staff=[
+                StaffMember(
+                    id="staff-1",
+                    name="Entrenador",
+                    role="Entrenador",
+                )
+            ],
+        )
+    )
+
+    duplicate = StaffMember(
+        id="staff-1",
+        name="Otro entrenador",
+        role="Entrenador",
+    )
+
+    try:
+        library.add_staff_member("team-1", duplicate)
+        assert False, "No debería aceptar un ID duplicado."
+    except ValueError:
+        pass
+
+
+def test_update_staff_member(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(
+        Team(
+            id="team-1",
+            name="Equipo",
+            staff=[
+                StaffMember(
+                    id="staff-1",
+                    name="Nombre antiguo",
+                    role="Entrenador",
+                )
+            ],
+        )
+    )
+
+    updated = StaffMember(
+        id="staff-1",
+        name="Nombre actualizado",
+        role="Segundo entrenador",
+    )
+
+    library.update_staff_member("team-1", updated)
+
+    assert library.get_team("team-1").staff[0] == updated
+
+
+def test_update_unknown_staff_member_is_rejected(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(create_team("team-1", "Equipo"))
+
+    unknown = StaffMember(
+        id="unknown",
+        name="Persona desconocida",
+        role="Entrenador",
+    )
+
+    try:
+        library.update_staff_member("team-1", unknown)
+        assert False, "No debería actualizar un miembro inexistente."
+    except ValueError:
+        pass
+
+
+def test_remove_staff_member(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    member = StaffMember(
+        id="staff-1",
+        name="Entrenador",
+        role="Entrenador",
+    )
+    library.add_team(
+        Team(id="team-1", name="Equipo", staff=[member])
+    )
+
+    removed = library.remove_staff_member("team-1", "staff-1")
+
+    assert removed == member
+    assert library.get_team("team-1").staff == []
+
+
+def test_remove_unknown_staff_member_is_rejected(tmp_path):
+    library = TemplateLibrary(tmp_path / "templates.json")
+    library.add_team(create_team("team-1", "Equipo"))
+
+    try:
+        library.remove_staff_member("team-1", "unknown")
+        assert False, "No debería eliminar un miembro inexistente."
+    except ValueError:
+        pass
+
+
+def test_staff_changes_are_persisted(tmp_path):
+    path = tmp_path / "templates.json"
+    library = TemplateLibrary(path)
+    library.add_team(create_team("team-1", "Equipo"))
+
+    member = StaffMember(
+        id="staff-1",
+        name="Entrenador",
+        role="Entrenador",
+    )
+    library.add_staff_member("team-1", member)
+
+    updated = StaffMember(
+        id="staff-1",
+        name="Entrenador actualizado",
+        role="Primer entrenador",
+    )
+    library.update_staff_member("team-1", updated)
+
+    reloaded = TemplateLibrary(path)
+
+    assert reloaded.get_team("team-1").staff == [updated]
+
+
+def test_staff_removal_is_persisted(tmp_path):
+    path = tmp_path / "templates.json"
+    library = TemplateLibrary(path)
+    member = StaffMember(
+        id="staff-1",
+        name="Entrenador",
+        role="Entrenador",
+    )
+    library.add_team(
+        Team(id="team-1", name="Equipo", staff=[member])
+    )
+
+    library.remove_staff_member("team-1", "staff-1")
+
+    reloaded = TemplateLibrary(path)
+
+    assert reloaded.get_team("team-1").staff == []
