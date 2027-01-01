@@ -133,10 +133,9 @@ def test_squad_view_is_immutable(match):
         result.players[0].name = "Otro jugador"
 
 
-def test_unavailable_player_is_included_with_status(match):
+
+def test_unavailable_player_cannot_be_added_to_squad(match):
     match.home_team.players[0].is_available = False
-    set_match_squad(match, "home", ["h1"])
 
-    result = get_team_squad_view(match, "home")
-
-    assert result.players[0].is_available is False
+    with pytest.raises(ValueError, match="no disponible"):
+        set_match_squad(match, "home", ["h1"])
