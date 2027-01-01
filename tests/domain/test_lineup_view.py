@@ -3,6 +3,7 @@ import pytest
 
 from pitch_replay.domain.lineup_view import get_team_lineup_view
 from pitch_replay.domain.match_lineup_manager import set_match_lineup
+from pitch_replay.domain.match_squad_manager import set_match_squad
 from pitch_replay.domain.models import (
     Lineup,
     LineupPosition,
@@ -52,11 +53,16 @@ def match():
         ],
     )
 
-    return Match(
+    match = Match(
         id="match-001",
         home_team=home,
         away_team=away,
     )
+
+    set_match_squad(match, "home", ["p1", "p2", "p3"])
+    set_match_squad(match, "away", ["p4"])
+
+    return match
 
 
 @pytest.fixture
