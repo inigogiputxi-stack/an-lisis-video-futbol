@@ -177,6 +177,112 @@ def test_saved_lineup_is_independent(match, lineup):
     assert match.home_lineup.formation == "4-3-3"
 
 
+@pytest.mark.parametrize(
+    ("status_field", "error_message"),
+    [
+        ("is_injured", "lesionado"),
+        ("is_suspended", "sancionado"),
+    ],
+)
+def test_reject_injured_or_suspended_starter(
+    match,
+    status_field,
+    error_message,
+):
+    setattr(match.home_team.players[0], status_field, True)
+
+    lineup = Lineup(
+        team_id="home",
+        formation="4-3-3",
+        starters=[
+            LineupPosition("p1", 0.5, 0.1),
+        ],
+    )
+
+    with pytest.raises(ValueError, match=error_message):
+        set_match_lineup(match, lineup)
+
+    assert match.home_lineup is None
+
+
+@pytest.mark.parametrize(
+    ("status_field", "error_message"),
+    [
+        ("is_injured", "lesionado"),
+        ("is_suspended", "sancionado"),
+    ],
+)
+def test_reject_injured_or_suspended_substitute(
+    match,
+    status_field,
+    error_message,
+):
+    setattr(match.home_team.players[2], status_field, True)
+
+    lineup = Lineup(
+        team_id="home",
+        formation="4-3-3",
+        substitutes=["p3"],
+    )
+
+    with pytest.raises(ValueError, match=error_message):
+        set_match_lineup(match, lineup)
+
+    assert match.home_lineup is None
+
+
+def test_reject_unavailable_starter(match):
+    match.home_team.players[0].is_available = False
+
+    lineup = Lineup(
+        team_id="home",
+        formation="4-3-3",
+        starters=[
+            LineupPosition("p1", 0.5, 0.1),
+        ],
+    )
+
+    with pytest.raises(ValueError, match="no disponible"):
+        set_match_lineup(match, lineup)
+
+
+def test_reject_unavailable_substitute(match):
+    match.home_team.players[2].is_available = False
+
+    lineup = Lineup(
+        team_id="home",
+        formation="4-3-3",
+        substitutes=["p3"],
+    )
+
+    with pytest.raises(ValueError, match="no disponible"):
+        set_match_lineup(match, lineup)
+
+
+def test_failed_lineup_change_preserves_previous_lineup(
+    match,
+    lineup,
+):
+    set_match_lineup(match, lineup)
+
+    match.home_team.players[0].is_injured = True
+
+    replacement = Lineup(
+        team_id="home",
+        formation="4-4-2",
+        starters=[
+            LineupPosition("p1", 0.5, 0.1),
+        ],
+    )
+
+    with pytest.raises(ValueError, match="lesionado"):
+        set_match_lineup(match, replacement)
+
+    assert match.home_lineup.formation == "4-3-3"
+    assert match.home_lineup.starters[0].player_id == "p1"
+    assert match.home_lineup.substitutes == ["p3"]
+
+
 def test_remove_lineup(match, lineup):
     set_match_lineup(match, lineup)
 
