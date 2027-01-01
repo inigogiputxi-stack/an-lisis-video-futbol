@@ -232,6 +232,8 @@ def test_archived_match_cannot_change_squad(match):
 
 
 def test_squad_cannot_exclude_existing_starter(match):
+    set_match_squad(match, "home", ["h1", "h2"])
+
     lineup = Lineup(
         team_id="home",
         formation="4-3-3",
@@ -247,6 +249,8 @@ def test_squad_cannot_exclude_existing_starter(match):
 
 
 def test_squad_cannot_exclude_existing_substitute(match):
+    set_match_squad(match, "home", ["h1", "h2"])
+
     lineup = Lineup(
         team_id="home",
         formation="4-3-3",
