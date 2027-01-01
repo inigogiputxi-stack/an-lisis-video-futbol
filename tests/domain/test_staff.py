@@ -16,7 +16,7 @@ def test_staff_member_accepts_valid_data():
 
 
 def test_staff_member_rejects_empty_id():
-    with pytest.raises(ValueError, match="identificador"):
+    with pytest.raises(ValueError, match="ID"):
         StaffMember(id="", name="Asistente", role="Preparador físico")
 
 
