@@ -1,4 +1,5 @@
 
+
 """Almacenamiento y recuperación del histórico de partidos."""
 
 import json
@@ -136,6 +137,8 @@ class MatchStorage:
                     "shirt_number": player.shirt_number,
                     "position": player.position,
                     "is_available": player.is_available,
+                    "is_injured": player.is_injured,
+                    "is_suspended": player.is_suspended,
                 }
                 for player in team.players
             ],
@@ -158,6 +161,8 @@ class MatchStorage:
                 shirt_number=item["shirt_number"],
                 position=item.get("position"),
                 is_available=item.get("is_available", True),
+                is_injured=item.get("is_injured", False),
+                is_suspended=item.get("is_suspended", False),
             )
             for item in data.get("players", [])
         ]
