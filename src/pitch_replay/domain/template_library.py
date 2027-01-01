@@ -1,9 +1,11 @@
 
+
 # Biblioteca permanente de equipos de PitchReplay IA
 
+from dataclasses import replace
 from pathlib import Path
 
-from pitch_replay.domain.models import Team
+from pitch_replay.domain.models import Player, Team
 from pitch_replay.domain.template_storage import (
     load_template_library,
     save_template_library,
@@ -71,7 +73,13 @@ class TemplateLibrary:
         if primary:
             self._primary_team_id = team.id
 
-        self._save()
+        try:
+            self._save()
+        except Exception:
+            self._teams.pop(team.id, None)
+            if primary:
+                self._primary_team_id = None
+            raise
 
     def update_team(self, team: Team) -> None:
         if team.id not in self._teams:
@@ -85,6 +93,64 @@ class TemplateLibrary:
         except Exception:
             self._teams[team.id] = previous_team
             raise
+
+    def add_player(self, team_id: str, player: Player) -> None:
+        team = self.get_team(team_id)
+
+        updated_team = replace(
+            team,
+            players=[*team.players, player],
+        )
+
+        self.update_team(updated_team)
+
+    def update_player(self, team_id: str, player: Player) -> None:
+        team = self.get_team(team_id)
+
+        if not any(existing.id == player.id for existing in team.players):
+            raise ValueError("El jugador no existe en ese equipo.")
+
+        updated_players = [
+            player if existing.id == player.id else existing
+            for existing in team.players
+        ]
+
+        updated_team = replace(
+            team,
+            players=updated_players,
+        )
+
+        self.update_team(updated_team)
+
+    def remove_player(self, team_id: str, player_id: str) -> Player:
+        team = self.get_team(team_id)
+
+        player_to_remove = next(
+            (
+                player
+                for player in team.players
+                if player.id == player_id
+            ),
+            None,
+        )
+
+        if player_to_remove is None:
+            raise ValueError("El jugador no existe en ese equipo.")
+
+        updated_players = [
+            player
+            for player in team.players
+            if player.id != player_id
+        ]
+
+        updated_team = replace(
+            team,
+            players=updated_players,
+        )
+
+        self.update_team(updated_team)
+
+        return player_to_remove
 
     def set_primary_team(self, team_id: str) -> None:
         if team_id not in self._teams:
