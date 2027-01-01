@@ -1,5 +1,5 @@
 
-# Almacenamiento permanente de las plantillas
+"""Almacenamiento permanente de las plantillas."""
 
 import json
 from pathlib import Path
@@ -45,6 +45,8 @@ def save_template_library(
                         "shirt_number": player.shirt_number,
                         "position": player.position,
                         "is_available": player.is_available,
+                        "is_injured": player.is_injured,
+                        "is_suspended": player.is_suspended,
                     }
                     for player in team.players
                 ],
@@ -106,6 +108,8 @@ def load_template_library(
                 shirt_number=player["shirt_number"],
                 position=player.get("position"),
                 is_available=player.get("is_available", True),
+                is_injured=player.get("is_injured", False),
+                is_suspended=player.get("is_suspended", False),
             )
             for player in team_data.get("players", [])
         ]
