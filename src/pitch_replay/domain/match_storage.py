@@ -1,9 +1,11 @@
+
 """Almacenamiento y recuperación del histórico de partidos."""
 
 import json
 import re
 from pathlib import Path
 
+from pitch_replay.domain.identity import TrackIdentityAssignment
 from pitch_replay.domain.models import (
     Lineup,
     LineupPosition,
@@ -257,6 +259,36 @@ class MatchStorage:
             notes=data.get("notes"),
         )
 
+    @staticmethod
+    def _identity_to_dict(
+        assignment: TrackIdentityAssignment,
+    ) -> dict:
+        return {
+            "id": assignment.id,
+            "track_id": assignment.track_id,
+            "team_id": assignment.team_id,
+            "player_id": assignment.player_id,
+            "start_s": assignment.start_s,
+            "end_s": assignment.end_s,
+            "source": assignment.source,
+            "confidence": assignment.confidence,
+            "review_status": assignment.review_status,
+        }
+
+    @staticmethod
+    def _identity_from_dict(data: dict) -> TrackIdentityAssignment:
+        return TrackIdentityAssignment(
+            id=data["id"],
+            track_id=data["track_id"],
+            team_id=data["team_id"],
+            player_id=data["player_id"],
+            start_s=data["start_s"],
+            end_s=data.get("end_s"),
+            source=data.get("source", "manual"),
+            confidence=data.get("confidence"),
+            review_status=data.get("review_status", "pending"),
+        )
+
     @classmethod
     def _match_to_dict(cls, match: Match) -> dict:
         return {
@@ -290,6 +322,10 @@ class MatchStorage:
             "events": [
                 cls._event_to_dict(event)
                 for event in match.events
+            ],
+            "identity_assignments": [
+                cls._identity_to_dict(assignment)
+                for assignment in match.identity_assignments
             ],
             "status": match.status,
         }
@@ -328,6 +364,10 @@ class MatchStorage:
             events=[
                 cls._event_from_dict(event)
                 for event in data.get("events", [])
+            ],
+            identity_assignments=[
+                cls._identity_from_dict(assignment)
+                for assignment in data.get("identity_assignments", [])
             ],
             status=data.get("status", "created"),
         )
