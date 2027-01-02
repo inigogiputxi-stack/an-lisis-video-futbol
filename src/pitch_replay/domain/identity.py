@@ -211,11 +211,13 @@ def resolve_track_identity(
     match: Match,
     track_id: int,
     time_s: float,
+    match_duration_s: float,
 ) -> TrackIdentityAssignment | None:
     """
     Devuelve la identidad revisada de una trayectoria en un instante.
 
     Solo utiliza asociaciones confirmadas o corregidas.
+    Comprueba también que el jugador participaba en ese instante.
     Los intervalos se interpretan como [inicio, final).
     """
 
@@ -233,6 +235,17 @@ def resolve_track_identity(
         or time_s < 0
     ):
         raise ValueError("El instante debe ser un tiempo válido no negativo.")
+
+    if (
+        not isinstance(match_duration_s, (int, float))
+        or isinstance(match_duration_s, bool)
+        or not math.isfinite(match_duration_s)
+        or match_duration_s <= 0
+    ):
+        raise ValueError("La duración del partido no es válida.")
+
+    if time_s >= match_duration_s:
+        raise ValueError("El instante queda fuera de la duración del partido.")
 
     matches = [
         assignment
@@ -255,4 +268,12 @@ def resolve_track_identity(
     if not matches:
         return None
 
-    return matches[0]
+    assignment = matches[0]
+
+    validate_identity_assignment(
+        match,
+        assignment,
+        float(match_duration_s),
+    )
+
+    return assignment
