@@ -238,7 +238,10 @@ def test_validate_rejects_invalid_match_duration(duration):
 
 def test_validate_rejects_assignment_start_outside_match():
     match = create_match()
-    assignment = create_assignment(start_s=5400.0)
+    assignment = create_assignment(
+        start_s=5400.0,
+        end_s=None,
+    )
 
     with pytest.raises(ValueError, match="inicio"):
         validate_identity_assignment(
@@ -246,7 +249,6 @@ def test_validate_rejects_assignment_start_outside_match():
             assignment,
             match_duration_s=5400.0,
         )
-
 
 def test_validate_rejects_assignment_end_outside_match():
     match = create_match()
