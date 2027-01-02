@@ -144,3 +144,83 @@ def perform_substitution(
         match.away_lineup = new_lineup
 
     return event
+
+
+def get_substitution_history(
+    match: Match,
+    team_id: str | None = None,
+) -> list[dict[str, object]]:
+    """
+    Devuelve el historial de sustituciones en orden cronológico.
+
+    Puede devolver los cambios de ambos equipos o filtrar por un equipo.
+    Incluye nombres, dorsales, minuto, motivo y estado de revisión.
+    """
+
+    if team_id is not None:
+        if team_id not in (
+            match.home_team.id,
+            match.away_team.id,
+        ):
+            raise ValueError("El equipo no participa en este partido.")
+
+    substitutions = [
+        event
+        for event in match.events
+        if event.event_type == "substitution"
+        and (team_id is None or event.team_id == team_id)
+    ]
+
+    substitutions.sort(
+        key=lambda event: (
+            event.video_time_s,
+            event.official_minute,
+        )
+    )
+
+    history = []
+
+    for event in substitutions:
+        team = (
+            match.home_team
+            if event.team_id == match.home_team.id
+            else match.away_team
+        )
+
+        players = {
+            player.id: player
+            for player in team.players
+        }
+
+        outgoing = players.get(event.player_id)
+        incoming = players.get(event.related_player_id)
+
+        history.append(
+            {
+                "event_id": event.id,
+                "team_id": event.team_id,
+                "team_name": team.name,
+                "official_minute": event.official_minute,
+                "video_time_s": event.video_time_s,
+                "outgoing_player_id": event.player_id,
+                "outgoing_player_name": (
+                    outgoing.name if outgoing else event.player_id
+                ),
+                "outgoing_shirt_number": (
+                    outgoing.shirt_number if outgoing else None
+                ),
+                "incoming_player_id": event.related_player_id,
+                "incoming_player_name": (
+                    incoming.name
+                    if incoming
+                    else event.related_player_id
+                ),
+                "incoming_shirt_number": (
+                    incoming.shirt_number if incoming else None
+                ),
+                "reason": event.notes or "Sin motivo indicado",
+                "review_status": event.review_status,
+            }
+        )
+
+    return history
