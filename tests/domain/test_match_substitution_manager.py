@@ -107,8 +107,23 @@ def test_substitution_records_event_and_minute(match):
     assert event.related_player_id == "p4"
     assert event.official_minute == 60
     assert event.video_time_s == 3600
+    assert event.notes == "Sustitución"
     assert match.events == [event]
 
+
+def test_substitution_records_custom_reason(match):
+    event = perform(
+        match,
+        reason="Lesión muscular",
+    )
+
+    assert event.notes == "Lesión muscular"
+
+
+def test_substitution_uses_default_reason_when_empty(match):
+    event = perform(match, reason="   ")
+
+    assert event.notes == "Sustitución"
 
 
 def test_substitution_rejects_player_not_on_field(match):
@@ -166,10 +181,7 @@ def test_substitution_rejects_unavailable_incoming_player(
 
 def test_substitution_rejects_same_player(match):
     with pytest.raises(ValueError, match="mismo que sale"):
-        perform(
-            match,
-            incoming_player_id="p3",
-        )
+        perform(match, incoming_player_id="p3")
 
     assert match.events == []
 
