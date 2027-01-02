@@ -205,3 +205,54 @@ def validate_identity_assignments(
                 raise ValueError(
                     "Un jugador no puede tener dos trayectorias simultáneas."
                 )
+
+
+def resolve_track_identity(
+    match: Match,
+    track_id: int,
+    time_s: float,
+) -> TrackIdentityAssignment | None:
+    """
+    Devuelve la identidad revisada de una trayectoria en un instante.
+
+    Solo utiliza asociaciones confirmadas o corregidas.
+    Los intervalos se interpretan como [inicio, final).
+    """
+
+    if (
+        not isinstance(track_id, int)
+        or isinstance(track_id, bool)
+        or track_id < 0
+    ):
+        raise ValueError("El track_id debe ser un entero no negativo.")
+
+    if (
+        not isinstance(time_s, (int, float))
+        or isinstance(time_s, bool)
+        or not math.isfinite(time_s)
+        or time_s < 0
+    ):
+        raise ValueError("El instante debe ser un tiempo válido no negativo.")
+
+    matches = [
+        assignment
+        for assignment in match.identity_assignments
+        if assignment.track_id == track_id
+        and assignment.review_status in ("confirmed", "corrected")
+        and assignment.start_s <= time_s
+        and (
+            assignment.end_s is None
+            or time_s < assignment.end_s
+        )
+    ]
+
+    if len(matches) > 1:
+        raise ValueError(
+            "Hay varias identidades revisadas para la misma trayectoria "
+            "en ese instante."
+        )
+
+    if not matches:
+        return None
+
+    return matches[0]
