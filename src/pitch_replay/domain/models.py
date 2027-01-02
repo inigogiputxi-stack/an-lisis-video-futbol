@@ -1,5 +1,3 @@
-
-
 # Modelos principales del dominio de PitchReplay IA
 
 from dataclasses import dataclass, field
@@ -218,6 +216,11 @@ class Match:
     events: list[MatchEvent] = field(default_factory=list)
     status: MatchStatus = "created"
 
+    # Alineaciones originales al inicio del partido.
+    # No deben modificarse cuando se realizan sustituciones.
+    home_initial_lineup: Lineup | None = None
+    away_initial_lineup: Lineup | None = None
+
     def __post_init__(self):
         if self.status not in (
             "created",
@@ -246,6 +249,20 @@ class Match:
             if self.away_lineup.team_id != self.away_team.id:
                 raise ValueError(
                     "La alineacion visitante debe pertenecer "
+                    "al equipo visitante."
+                )
+
+        if self.home_initial_lineup is not None:
+            if self.home_initial_lineup.team_id != self.home_team.id:
+                raise ValueError(
+                    "La alineacion inicial local debe pertenecer "
+                    "al equipo local."
+                )
+
+        if self.away_initial_lineup is not None:
+            if self.away_initial_lineup.team_id != self.away_team.id:
+                raise ValueError(
+                    "La alineacion inicial visitante debe pertenecer "
                     "al equipo visitante."
                 )
 
