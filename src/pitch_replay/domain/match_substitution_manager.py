@@ -1,16 +1,10 @@
 
 """Gestión de las sustituciones durante un partido."""
 
-from copy import deepcopy
-
 from pitch_replay.domain.match_event_manager import add_match_event
 from pitch_replay.domain.match_lineup_manager import get_match_lineup
 from pitch_replay.domain.match_lifecycle import ensure_match_editable
-from pitch_replay.domain.models import (
-    LineupPosition,
-    Match,
-    MatchEvent,
-)
+from pitch_replay.domain.models import Match, MatchEvent
 
 
 def perform_substitution(
@@ -24,24 +18,22 @@ def perform_substitution(
     reason: str | None = None,
 ) -> MatchEvent:
     """
-    Realiza una sustitución y actualiza la alineación.
+    Registra una sustitución y sincroniza la alineación.
 
     player_id identifica al jugador que sale.
     related_player_id identifica al jugador que entra.
     reason guarda el motivo del cambio en las notas del evento.
 
-    Si el partido todavía no tiene alineación inicial guardada,
-    conserva una copia antes de aplicar la primera sustitución.
+    La alineación actual se reconstruye desde la alineación inicial
+    aplicando las sustituciones activas en orden cronológico.
     """
 
     ensure_match_editable(match)
 
     if team_id == match.home_team.id:
         squad_ids = set(match.home_squad)
-        initial_lineup = match.home_initial_lineup
     elif team_id == match.away_team.id:
         squad_ids = set(match.away_squad)
-        initial_lineup = match.away_initial_lineup
     else:
         raise ValueError("El equipo no participa en este partido.")
 
@@ -116,20 +108,6 @@ def perform_substitution(
         else "Sustitución"
     )
 
-    new_lineup = deepcopy(lineup)
-
-    for index, position in enumerate(new_lineup.starters):
-        if position.player_id == outgoing_player_id:
-            new_lineup.starters[index] = LineupPosition(
-                player_id=incoming_player_id,
-                x=position.x,
-                y=position.y,
-            )
-            break
-
-    new_lineup.substitutes.remove(incoming_player_id)
-    new_lineup.substitutes.append(outgoing_player_id)
-
     event = MatchEvent(
         id=event_id,
         event_type="substitution",
@@ -141,24 +119,9 @@ def perform_substitution(
         notes=substitution_reason,
     )
 
-    # Primero registramos el evento. Si falla, no modificamos
-    # ni la alineación actual ni la alineación inicial.
+    # El gestor de eventos se encarga de guardar el evento,
+    # conservar la alineación inicial y reconstruir la actual.
     add_match_event(match, event)
-
-    # Conservamos la alineación anterior a la sustitución
-    # cuando todavía no existe una copia inicial.
-    if initial_lineup is None:
-        saved_initial_lineup = deepcopy(lineup)
-
-        if team_id == match.home_team.id:
-            match.home_initial_lineup = saved_initial_lineup
-        else:
-            match.away_initial_lineup = saved_initial_lineup
-
-    if team_id == match.home_team.id:
-        match.home_lineup = new_lineup
-    else:
-        match.away_lineup = new_lineup
 
     return event
 
@@ -192,6 +155,7 @@ def get_substitution_history(
         key=lambda event: (
             event.video_time_s,
             event.official_minute,
+            event.id,
         )
     )
 
