@@ -1,3 +1,4 @@
+
 # Pruebas de estadisticas individuales
 
 import pytest
@@ -224,3 +225,49 @@ def test_invalid_period_raises_error(match_and_registry):
         calculate_player_statistics(
             registry, "p1", start_s=900, end_s=900
         )
+
+
+def test_updating_action_recalculates_statistics(match_and_registry):
+    _, registry = match_and_registry
+
+    add_action(registry, "a1", "pass", "successful")
+
+    before = calculate_player_statistics(registry, "p1")
+    assert before.passes_completed == 1
+    assert before.passes_failed == 0
+
+    registry.update_action("a1", outcome="unsuccessful")
+
+    after = calculate_player_statistics(registry, "p1")
+    assert after.passes_attempted == 1
+    assert after.passes_completed == 0
+    assert after.passes_failed == 1
+
+
+def test_deleting_action_removes_it_from_statistics(match_and_registry):
+    _, registry = match_and_registry
+
+    add_action(registry, "a1", "interception")
+
+    before = calculate_player_statistics(registry, "p1")
+    assert before.interceptions == 1
+
+    registry.delete_action("a1")
+
+    after = calculate_player_statistics(registry, "p1")
+    assert after.interceptions == 0
+
+
+def test_rejected_action_is_removed_from_statistics(match_and_registry):
+    _, registry = match_and_registry
+
+    add_action(registry, "a1", "pass", "successful")
+
+    before = calculate_player_statistics(registry, "p1")
+    assert before.passes_completed == 1
+
+    registry.update_action("a1", review_status="rejected")
+
+    after = calculate_player_statistics(registry, "p1")
+    assert after.passes_attempted == 0
+    assert after.passes_completed == 0
