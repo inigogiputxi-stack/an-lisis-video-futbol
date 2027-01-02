@@ -1,4 +1,3 @@
-
 """Gestión de las alineaciones de los partidos."""
 
 from copy import deepcopy
@@ -120,11 +119,46 @@ def _validate_lineup(match: Match, lineup: Lineup) -> None:
             )
 
 
+def _get_initial_lineup(match: Match, team_id: str) -> Lineup | None:
+    """Devuelve la alineación inicial del equipo."""
+
+    if team_id == match.home_team.id:
+        return match.home_initial_lineup
+
+    if team_id == match.away_team.id:
+        return match.away_initial_lineup
+
+    raise ValueError("El equipo no participa en este partido.")
+
+
+def _set_initial_lineup(
+    match: Match,
+    team_id: str,
+    lineup: Lineup | None,
+) -> None:
+    """Guarda una copia independiente de la alineación inicial."""
+
+    saved_lineup = deepcopy(lineup)
+
+    if team_id == match.home_team.id:
+        match.home_initial_lineup = saved_lineup
+        return
+
+    if team_id == match.away_team.id:
+        match.away_initial_lineup = saved_lineup
+        return
+
+    raise ValueError("El equipo no participa en este partido.")
+
+
 def set_match_lineup(match: Match, lineup: Lineup) -> Lineup:
     """Asigna o sustituye la alineación de un equipo."""
 
     ensure_match_editable(match)
     _validate_lineup(match, lineup)
+
+    # Guardamos la alineación actual antes de sustituirla.
+    previous_lineup = get_match_lineup(match, lineup.team_id)
 
     saved_lineup = deepcopy(lineup)
 
@@ -132,6 +166,26 @@ def set_match_lineup(match: Match, lineup: Lineup) -> Lineup:
         match.home_lineup = saved_lineup
     else:
         match.away_lineup = saved_lineup
+
+    if match.status == "created":
+        # Antes del inicio, los cambios de alineación actualizan
+        # también la alineación que se considera inicial.
+        _set_initial_lineup(
+            match,
+            lineup.team_id,
+            saved_lineup,
+        )
+
+    elif _get_initial_lineup(match, lineup.team_id) is None:
+        # Compatibilidad con partidos antiguos que todavía no tienen
+        # registrada la alineación inicial.
+        # Si existe una alineación anterior, la conservamos como inicial.
+        if previous_lineup is not None:
+            _set_initial_lineup(
+                match,
+                lineup.team_id,
+                previous_lineup,
+            )
 
     return saved_lineup
 
@@ -182,7 +236,7 @@ def set_match_lineup_formation(
 
 
 def get_match_lineup(match: Match, team_id: str) -> Lineup | None:
-    """Devuelve la alineación del equipo indicado."""
+    """Devuelve la alineación actual del equipo indicado."""
 
     _get_team(match, team_id)
 
@@ -192,8 +246,19 @@ def get_match_lineup(match: Match, team_id: str) -> Lineup | None:
     return match.away_lineup
 
 
+def get_match_initial_lineup(
+    match: Match,
+    team_id: str,
+) -> Lineup | None:
+    """Devuelve la alineación original del equipo indicado."""
+
+    _get_team(match, team_id)
+
+    return _get_initial_lineup(match, team_id)
+
+
 def remove_match_lineup(match: Match, team_id: str) -> Lineup:
-    """Elimina la alineación de un equipo del partido."""
+    """Elimina la alineación actual de un equipo del partido."""
 
     ensure_match_editable(match)
     _get_team(match, team_id)
@@ -207,5 +272,10 @@ def remove_match_lineup(match: Match, team_id: str) -> Lineup:
         match.home_lineup = None
     else:
         match.away_lineup = None
+
+    if match.status == "created":
+        # Si todavía no ha empezado el partido, al eliminar la
+        # alineación actual también eliminamos su copia inicial.
+        _set_initial_lineup(match, team_id, None)
 
     return lineup
