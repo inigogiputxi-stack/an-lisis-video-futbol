@@ -68,6 +68,27 @@ ACTION_CATEGORIES = {
 }
 
 
+VALID_OUTCOMES = {
+    "successful",
+    "unsuccessful",
+    "won",
+    "lost",
+    "neutral",
+}
+
+VALID_SOURCES = {
+    "ai",
+    "manual",
+}
+
+VALID_REVIEW_STATUSES = {
+    "pending",
+    "confirmed",
+    "corrected",
+    "rejected",
+}
+
+
 @dataclass
 class PlayerAction:
     id: str
@@ -90,28 +111,60 @@ class PlayerAction:
 
     def __post_init__(self):
         if not self.id:
-            raise ValueError("La accion necesita un identificador.")
+            raise ValueError(
+                "La accion necesita un identificador."
+            )
 
         if not self.match_id:
-            raise ValueError("La accion necesita un partido.")
+            raise ValueError(
+                "La accion necesita un partido."
+            )
 
         if not self.team_id or not self.player_id:
-            raise ValueError("La accion necesita equipo y jugador.")
+            raise ValueError(
+                "La accion necesita equipo y jugador."
+            )
 
         if self.action_type not in ACTION_CATEGORIES:
-            raise ValueError("Tipo de accion no valido.")
+            raise ValueError(
+                "Tipo de accion no valido."
+            )
+
+        if self.outcome not in VALID_OUTCOMES:
+            raise ValueError(
+                "Resultado de la accion no valido."
+            )
+
+        if self.source not in VALID_SOURCES:
+            raise ValueError(
+                "Origen de la accion no valido."
+            )
+
+        if self.review_status not in VALID_REVIEW_STATUSES:
+            raise ValueError(
+                "Estado de revision de la accion no valido."
+            )
 
         if self.video_time_s < 0:
-            raise ValueError("El tiempo del video no puede ser negativo.")
+            raise ValueError(
+                "El tiempo del video no puede ser negativo."
+            )
 
         if self.official_minute < 0:
-            raise ValueError("El minuto oficial no puede ser negativo.")
+            raise ValueError(
+                "El minuto oficial no puede ser negativo."
+            )
 
         if self.confidence is not None:
             if not 0 <= self.confidence <= 1:
-                raise ValueError("La confianza debe estar entre 0 y 1.")
+                raise ValueError(
+                    "La confianza debe estar entre 0 y 1."
+                )
 
-        if self.source == "ai" and self.review_status == "confirmed":
+        if (
+            self.source == "ai"
+            and self.review_status == "confirmed"
+        ):
             raise ValueError(
                 "Una accion de IA debe revisarse antes de confirmarse."
             )
