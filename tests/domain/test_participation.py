@@ -179,6 +179,63 @@ def test_two_substitutions_in_same_minute_calculate_participation(
     assert result["p4"][0].duration_s == 1800
 
 
+def test_two_substitutions_in_same_official_minute_respect_video_time(
+    match,
+):
+    match.home_initial_lineup = Lineup(
+        team_id="home",
+        formation="2-0",
+        starters=[
+            LineupPosition("p1", 0.3, 0.8),
+            LineupPosition("p2", 0.7, 0.8),
+        ],
+        substitutes=["p3", "p4"],
+    )
+
+    # Se añaden en orden inverso para comprobar que el cálculo
+    # respeta el segundo real del vídeo y no el orden de inserción.
+    match.events.extend(
+        [
+            MatchEvent(
+                id="sub-002",
+                event_type="substitution",
+                team_id="home",
+                video_time_s=3580,
+                official_minute=60,
+                player_id="p2",
+                related_player_id="p4",
+            ),
+            MatchEvent(
+                id="sub-001",
+                event_type="substitution",
+                team_id="home",
+                video_time_s=3500,
+                official_minute=60,
+                player_id="p1",
+                related_player_id="p3",
+            ),
+        ]
+    )
+
+    result = calculate_participation(match, "home", 5400)
+
+    assert result["p1"][0].start_s == 0
+    assert result["p1"][0].end_s == 3500
+    assert result["p1"][0].duration_s == 3500
+
+    assert result["p2"][0].start_s == 0
+    assert result["p2"][0].end_s == 3580
+    assert result["p2"][0].duration_s == 3580
+
+    assert result["p3"][0].start_s == 3500
+    assert result["p3"][0].end_s == 5400
+    assert result["p3"][0].duration_s == 1900
+
+    assert result["p4"][0].start_s == 3580
+    assert result["p4"][0].end_s == 5400
+    assert result["p4"][0].duration_s == 1820
+
+
 def test_pending_ai_substitution_is_ignored(match):
     match.events.append(
         MatchEvent(
