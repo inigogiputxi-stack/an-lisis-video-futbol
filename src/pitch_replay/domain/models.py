@@ -1,7 +1,13 @@
-# Modelos principales del dominio de PitchReplay IA
+
+"""Modelos principales del dominio de PitchReplay IA."""
+
+from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from pitch_replay.domain.identity import TrackIdentityAssignment
 
 
 EventType = Literal[
@@ -220,6 +226,11 @@ class Match:
     # No deben modificarse cuando se realizan sustituciones.
     home_initial_lineup: Lineup | None = None
     away_initial_lineup: Lineup | None = None
+
+    # Asociaciones entre trayectorias del vídeo y jugadores reales.
+    identity_assignments: list[TrackIdentityAssignment] = field(
+        default_factory=list
+    )
 
     def __post_init__(self):
         if self.status not in (
