@@ -1,6 +1,6 @@
-
-
 """Gestión del ciclo de vida de los partidos."""
+
+from copy import deepcopy
 
 from pitch_replay.domain.models import Match, MatchStatus
 
@@ -35,6 +35,24 @@ def get_allowed_transitions(
     return ALLOWED_TRANSITIONS[match.status]
 
 
+def _capture_initial_lineups(match: Match) -> None:
+    """
+    Conserva una copia de las alineaciones al comenzar el partido.
+
+    No sobrescribe alineaciones iniciales que ya estén guardadas.
+    Esto también permite recuperar partidos antiguos que no tenían
+    registrados estos datos.
+    """
+
+    if match.home_initial_lineup is None:
+        if match.home_lineup is not None:
+            match.home_initial_lineup = deepcopy(match.home_lineup)
+
+    if match.away_initial_lineup is None:
+        if match.away_lineup is not None:
+            match.away_initial_lineup = deepcopy(match.away_lineup)
+
+
 def change_match_status(
     match: Match,
     new_status: MatchStatus,
@@ -54,6 +72,9 @@ def change_match_status(
             f"No se puede cambiar el estado de "
             f"{match.status} a {new_status}."
         )
+
+    if match.status == "created" and new_status == "in_progress":
+        _capture_initial_lineups(match)
 
     match.status = new_status
 
