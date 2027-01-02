@@ -351,15 +351,16 @@ def test_pending_substitution_does_not_change_participation():
         events=[create_substitution(status="pending")]
     )
 
+    # El jugador que iba a salir sigue participando.
     outgoing = create_assignment(
         player_id="p1",
         start_s=3700.0,
         end_s=4000.0,
     )
 
-    with pytest.raises(ValueError, match="participación"):
-        validate(match, outgoing)
+    validate(match, outgoing)
 
+    # El suplente todavía no ha entrado.
     incoming = create_assignment(
         player_id="p4",
         start_s=3700.0,
@@ -368,8 +369,6 @@ def test_pending_substitution_does_not_change_participation():
 
     with pytest.raises(ValueError, match="participación"):
         validate(match, incoming)
-
-
 def test_rejected_substitution_does_not_change_participation():
     match = create_match(
         events=[create_substitution(status="rejected")]
