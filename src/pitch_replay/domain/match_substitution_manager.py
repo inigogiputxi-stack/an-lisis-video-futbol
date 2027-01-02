@@ -21,15 +21,14 @@ def perform_substitution(
     official_minute: int,
     video_time_s: float,
     event_id: str,
+    reason: str | None = None,
 ) -> MatchEvent:
     """
     Realiza una sustitución y actualiza la alineación.
 
-    player_id del evento identifica al jugador que sale.
+    player_id identifica al jugador que sale.
     related_player_id identifica al jugador que entra.
-
-    El jugador que entra debe estar convocado, disponible
-    y figurar entre los suplentes actuales.
+    reason guarda el motivo del cambio en las notas del evento.
     """
 
     ensure_match_editable(match)
@@ -106,6 +105,12 @@ def perform_substitution(
             "No puede entrar un jugador sancionado."
         )
 
+    substitution_reason = (
+        reason.strip()
+        if reason and reason.strip()
+        else "Sustitución"
+    )
+
     new_lineup = deepcopy(lineup)
 
     for index, position in enumerate(new_lineup.starters):
@@ -128,7 +133,7 @@ def perform_substitution(
         official_minute=official_minute,
         player_id=outgoing_player_id,
         related_player_id=incoming_player_id,
-        notes="Sustitución",
+        notes=substitution_reason,
     )
 
     add_match_event(match, event)
