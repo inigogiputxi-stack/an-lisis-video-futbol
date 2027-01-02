@@ -1,4 +1,5 @@
 
+"""
 """Asociación entre trayectorias detectadas y jugadores reales."""
 
 from dataclasses import dataclass
@@ -6,6 +7,7 @@ import math
 from typing import Literal
 
 from pitch_replay.domain.models import Match
+from pitch_replay.domain.participation import calculate_participation
 
 
 IdentitySource = Literal["ai", "manual"]
@@ -101,7 +103,7 @@ def validate_identity_assignment(
     assignment: TrackIdentityAssignment,
     match_duration_s: float,
 ) -> None:
-    """Comprueba que la asociación pertenece al partido y a su plantilla."""
+    """Comprueba equipo, jugador y participación durante todo el intervalo."""
 
     if (
         not isinstance(match_duration_s, (int, float))
@@ -132,4 +134,35 @@ def validate_identity_assignment(
     if assignment.player_id not in player_ids:
         raise ValueError(
             "El jugador no pertenece al equipo indicado en la asociación."
+        )
+
+    participation = calculate_participation(
+        match,
+        assignment.team_id,
+        float(match_duration_s),
+    )
+
+    player_intervals = participation.get(assignment.player_id, [])
+
+    if not player_intervals:
+        raise ValueError(
+            "El jugador no tiene participación en este partido."
+        )
+
+    assignment_end = (
+        float(assignment.end_s)
+        if assignment.end_s is not None
+        else float(match_duration_s)
+    )
+
+    fits_participation = any(
+        assignment.start_s >= interval.start_s
+        and assignment_end <= interval.end_s
+        for interval in player_intervals
+    )
+
+    if not fits_participation:
+        raise ValueError(
+            "La asociación queda fuera del intervalo de participación "
+            "del jugador o atraviesa una sustitución."
         )
