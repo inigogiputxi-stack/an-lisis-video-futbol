@@ -1,5 +1,4 @@
 
-"""
 """Asociación entre trayectorias detectadas y jugadores reales."""
 
 from dataclasses import dataclass
