@@ -29,14 +29,19 @@ def perform_substitution(
     player_id identifica al jugador que sale.
     related_player_id identifica al jugador que entra.
     reason guarda el motivo del cambio en las notas del evento.
+
+    Si el partido todavía no tiene alineación inicial guardada,
+    conserva una copia antes de aplicar la primera sustitución.
     """
 
     ensure_match_editable(match)
 
     if team_id == match.home_team.id:
         squad_ids = set(match.home_squad)
+        initial_lineup = match.home_initial_lineup
     elif team_id == match.away_team.id:
         squad_ids = set(match.away_squad)
+        initial_lineup = match.away_initial_lineup
     else:
         raise ValueError("El equipo no participa en este partido.")
 
@@ -136,7 +141,19 @@ def perform_substitution(
         notes=substitution_reason,
     )
 
+    # Primero registramos el evento. Si falla, no modificamos
+    # ni la alineación actual ni la alineación inicial.
     add_match_event(match, event)
+
+    # Conservamos la alineación anterior a la sustitución
+    # cuando todavía no existe una copia inicial.
+    if initial_lineup is None:
+        saved_initial_lineup = deepcopy(lineup)
+
+        if team_id == match.home_team.id:
+            match.home_initial_lineup = saved_initial_lineup
+        else:
+            match.away_initial_lineup = saved_initial_lineup
 
     if team_id == match.home_team.id:
         match.home_lineup = new_lineup
