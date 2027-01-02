@@ -1,4 +1,5 @@
 
+
 import pytest
 
 from pitch_replay.domain.match_event_manager import (
@@ -8,7 +9,14 @@ from pitch_replay.domain.match_event_manager import (
     update_match_event,
 )
 from pitch_replay.domain.match_lifecycle import change_match_status
-from pitch_replay.domain.models import Match, MatchEvent, Player, Team
+from pitch_replay.domain.models import (
+    Lineup,
+    LineupPosition,
+    Match,
+    MatchEvent,
+    Player,
+    Team,
+)
 
 
 @pytest.fixture
@@ -37,6 +45,54 @@ def match():
     )
 
 
+@pytest.fixture
+def match_with_lineup():
+    home = Team(
+        id="home",
+        name="Equipo local",
+        players=[
+            Player(id="p1", name="Jugador 1", shirt_number=1),
+            Player(id="p2", name="Jugador 2", shirt_number=2),
+            Player(id="p3", name="Jugador 3", shirt_number=3),
+        ],
+    )
+
+    away = Team(
+        id="away",
+        name="Equipo visitante",
+        players=[
+            Player(id="p4", name="Jugador 4", shirt_number=4),
+        ],
+    )
+
+    initial_lineup = Lineup(
+        team_id="home",
+        formation="1-0",
+        starters=[
+            LineupPosition(player_id="p1", x=0.5, y=0.8),
+        ],
+        substitutes=["p2", "p3"],
+    )
+
+    match = Match(
+        id="match-002",
+        home_team=home,
+        away_team=away,
+        home_lineup=initial_lineup,
+        away_lineup=Lineup(
+            team_id="away",
+            formation="1-0",
+            starters=[
+                LineupPosition(player_id="p4", x=0.5, y=0.8),
+            ],
+            substitutes=[],
+        ),
+        status="in_progress",
+    )
+
+    return match
+
+
 def create_goal(
     event_id="goal-001",
     video_time_s=120.0,
@@ -51,6 +107,26 @@ def create_goal(
         official_minute=official_minute,
         player_id=player_id,
         goal_type="open_play",
+    )
+
+
+def create_substitution(
+    event_id="sub-001",
+    outgoing="p1",
+    incoming="p2",
+    review_status="confirmed",
+    video_time_s=1200,
+    official_minute=20,
+):
+    return MatchEvent(
+        id=event_id,
+        event_type="substitution",
+        team_id="home",
+        video_time_s=video_time_s,
+        official_minute=official_minute,
+        player_id=outgoing,
+        related_player_id=incoming,
+        review_status=review_status,
     )
 
 
@@ -121,15 +197,7 @@ def test_reject_goal_without_player(match):
 
 
 def test_add_substitution_event(match):
-    event = MatchEvent(
-        id="sub-001",
-        event_type="substitution",
-        team_id="home",
-        video_time_s=1200,
-        official_minute=20,
-        player_id="p1",
-        related_player_id="p2",
-    )
+    event = create_substitution()
 
     add_match_event(match, event)
 
@@ -152,18 +220,105 @@ def test_reject_substitution_without_two_players(match):
 
 
 def test_reject_substitution_with_same_player(match):
-    event = MatchEvent(
-        id="sub-003",
-        event_type="substitution",
-        team_id="home",
-        video_time_s=1200,
-        official_minute=20,
-        player_id="p1",
-        related_player_id="p1",
+    event = create_substitution(
+        event_id="sub-003",
+        outgoing="p1",
+        incoming="p1",
     )
 
     with pytest.raises(ValueError, match="mismo que sale"):
         add_match_event(match, event)
+
+
+def test_add_substitution_updates_current_lineup(match_with_lineup):
+    match = match_with_lineup
+
+    add_match_event(match, create_substitution())
+
+    assert [position.player_id for position in match.home_lineup.starters] == [
+        "p2",
+    ]
+    assert match.home_lineup.substitutes == ["p3", "p1"]
+
+    assert match.home_initial_lineup is not None
+    assert [
+        position.player_id
+        for position in match.home_initial_lineup.starters
+    ] == ["p1"]
+
+
+def test_remove_substitution_restores_initial_lineup(match_with_lineup):
+    match = match_with_lineup
+
+    add_match_event(match, create_substitution())
+    remove_match_event(match, "sub-001")
+
+    assert [position.player_id for position in match.home_lineup.starters] == [
+        "p1",
+    ]
+    assert match.home_lineup.substitutes == ["p2", "p3"]
+    assert match.events == []
+
+
+def test_pending_substitution_does_not_change_lineup(match_with_lineup):
+    match = match_with_lineup
+
+    add_match_event(
+        match,
+        create_substitution(review_status="pending"),
+    )
+
+    assert [position.player_id for position in match.home_lineup.starters] == [
+        "p1",
+    ]
+    assert match.home_lineup.substitutes == ["p2", "p3"]
+
+
+def test_confirming_pending_substitution_updates_lineup(match_with_lineup):
+    match = match_with_lineup
+
+    pending = create_substitution(review_status="pending")
+    add_match_event(match, pending)
+
+    confirmed = create_substitution(review_status="confirmed")
+    update_match_event(match, "sub-001", confirmed)
+
+    assert [position.player_id for position in match.home_lineup.starters] == [
+        "p2",
+    ]
+    assert match.home_lineup.substitutes == ["p3", "p1"]
+
+
+def test_rejecting_substitution_restores_initial_lineup(match_with_lineup):
+    match = match_with_lineup
+
+    add_match_event(match, create_substitution())
+
+    rejected = create_substitution(review_status="rejected")
+    update_match_event(match, "sub-001", rejected)
+
+    assert [position.player_id for position in match.home_lineup.starters] == [
+        "p1",
+    ]
+    assert match.home_lineup.substitutes == ["p2", "p3"]
+
+
+def test_invalid_substitution_does_not_change_match(match_with_lineup):
+    match = match_with_lineup
+
+    invalid = create_substitution(
+        outgoing="p3",
+        incoming="p2",
+    )
+
+    with pytest.raises(ValueError, match="no está entre los titulares"):
+        add_match_event(match, invalid)
+
+    assert match.events == []
+    assert [position.player_id for position in match.home_lineup.starters] == [
+        "p1",
+    ]
+    assert match.home_initial_lineup is None
 
 
 def test_update_match_event(match):
