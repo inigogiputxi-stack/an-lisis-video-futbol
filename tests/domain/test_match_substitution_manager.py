@@ -87,6 +87,44 @@ def test_perform_substitution_updates_lineup(match):
     assert lineup.substitutes == ["p3"]
 
 
+def test_first_substitution_preserves_initial_lineup(match):
+    original_lineup = match.home_lineup
+
+    perform(match)
+
+    assert match.home_initial_lineup is not None
+    assert match.home_initial_lineup is not original_lineup
+
+    assert [
+        position.player_id
+        for position in match.home_initial_lineup.starters
+    ] == ["p1", "p2", "p3"]
+
+    assert match.home_initial_lineup.substitutes == ["p4"]
+
+
+def test_second_substitution_does_not_overwrite_initial_lineup(match):
+    perform(match)
+
+    original_initial_lineup = match.home_initial_lineup
+
+    perform(
+        match,
+        outgoing_player_id="p4",
+        incoming_player_id="p3",
+        official_minute=75,
+        video_time_s=4500,
+        event_id="sub-002",
+    )
+
+    assert match.home_initial_lineup is original_initial_lineup
+
+    assert [
+        position.player_id
+        for position in match.home_initial_lineup.starters
+    ] == ["p1", "p2", "p3"]
+
+
 def test_substitution_preserves_position_coordinates(match):
     perform(match)
 
