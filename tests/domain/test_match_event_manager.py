@@ -1,5 +1,4 @@
 
-
 import pytest
 
 from pitch_replay.domain.match_event_manager import (
@@ -91,6 +90,52 @@ def match_with_lineup():
     )
 
     return match
+
+
+@pytest.fixture
+def match_with_two_starters():
+    home = Team(
+        id="home",
+        name="Equipo local",
+        players=[
+            Player(id="p1", name="Jugador 1", shirt_number=1),
+            Player(id="p2", name="Jugador 2", shirt_number=2),
+            Player(id="p3", name="Jugador 3", shirt_number=3),
+            Player(id="p4", name="Jugador 4", shirt_number=4),
+        ],
+    )
+
+    away = Team(
+        id="away",
+        name="Equipo visitante",
+        players=[
+            Player(id="p5", name="Jugador 5", shirt_number=5),
+        ],
+    )
+
+    return Match(
+        id="match-003",
+        home_team=home,
+        away_team=away,
+        home_lineup=Lineup(
+            team_id="home",
+            formation="2-0",
+            starters=[
+                LineupPosition(player_id="p1", x=0.3, y=0.8),
+                LineupPosition(player_id="p2", x=0.7, y=0.8),
+            ],
+            substitutes=["p3", "p4"],
+        ),
+        away_lineup=Lineup(
+            team_id="away",
+            formation="1-0",
+            starters=[
+                LineupPosition(player_id="p5", x=0.5, y=0.8),
+            ],
+            substitutes=[],
+        ),
+        status="in_progress",
+    )
 
 
 def create_goal(
@@ -245,6 +290,55 @@ def test_add_substitution_updates_current_lineup(match_with_lineup):
         position.player_id
         for position in match.home_initial_lineup.starters
     ] == ["p1"]
+
+
+def test_multiple_substitutions_in_same_minute_and_second_are_allowed(
+    match_with_two_starters,
+):
+    match = match_with_two_starters
+
+    second_substitution = create_substitution(
+        event_id="sub-002",
+        outgoing="p2",
+        incoming="p4",
+        video_time_s=3600,
+        official_minute=60,
+    )
+
+    first_substitution = create_substitution(
+        event_id="sub-001",
+        outgoing="p1",
+        incoming="p3",
+        video_time_s=3600,
+        official_minute=60,
+    )
+
+    # Se añaden en orden inverso para comprobar que el motor
+    # reconstruye la alineación siguiendo el orden cronológico estable.
+    add_match_event(match, second_substitution)
+    add_match_event(match, first_substitution)
+
+    assert len(match.events) == 2
+
+    assert [position.player_id for position in match.home_lineup.starters] == [
+        "p3",
+        "p4",
+    ]
+
+    assert match.home_lineup.substitutes == ["p1", "p2"]
+
+    assert match.home_initial_lineup is not None
+    assert [
+        position.player_id
+        for position in match.home_initial_lineup.starters
+    ] == ["p1", "p2"]
+
+    ordered_events = get_match_events(match)
+
+    assert [event.id for event in ordered_events] == [
+        "sub-001",
+        "sub-002",
+    ]
 
 
 def test_remove_substitution_restores_initial_lineup(match_with_lineup):
