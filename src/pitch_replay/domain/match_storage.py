@@ -1,5 +1,3 @@
-
-
 """Almacenamiento y recuperación del histórico de partidos."""
 
 import json
@@ -272,8 +270,19 @@ class MatchStorage:
             "venue": match.venue,
             "referee": match.referee,
             "assistant_referees": list(match.assistant_referees),
+
+            # Alineaciones actuales.
             "home_lineup": cls._lineup_to_dict(match.home_lineup),
             "away_lineup": cls._lineup_to_dict(match.away_lineup),
+
+            # Fotografías de las alineaciones al inicio del partido.
+            "home_initial_lineup": cls._lineup_to_dict(
+                match.home_initial_lineup
+            ),
+            "away_initial_lineup": cls._lineup_to_dict(
+                match.away_initial_lineup
+            ),
+
             "home_squad": list(match.home_squad),
             "away_squad": list(match.away_squad),
             "home_score": match.home_score,
@@ -305,6 +314,12 @@ class MatchStorage:
             ),
             away_lineup=cls._lineup_from_dict(
                 data.get("away_lineup")
+            ),
+            home_initial_lineup=cls._lineup_from_dict(
+                data.get("home_initial_lineup")
+            ),
+            away_initial_lineup=cls._lineup_from_dict(
+                data.get("away_initial_lineup")
             ),
             home_squad=list(data.get("home_squad", [])),
             away_squad=list(data.get("away_squad", [])),
